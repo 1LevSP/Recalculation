@@ -1,0 +1,338 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';
+document.querySelectorAll('[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
+const fields=['number','day','company','rate','check'];
+const flags=['uplift','reference'];
+const prefs={labels:{...defaults},amounts:false};
+try{
+ const old=JSON.parse(localStorage.getItem('auto-prefs-1'));
+ if(old?.labels){
+  prefs.amounts=old.amounts===true;
+  for(const k in defaults){
+   const label=old.labels[k];
+   if(typeof label==='string'&&label.trim()&&label!=='Стоим работ'&&label!=='Стоим материалов')prefs.labels[k]=label
+  }
+ }
+}catch{}
+let docs=[newDoc()],current=0,doc=docs[0],rows=doc.rows;
+let result,results,overall,timer,submit;
+const hasData=()=>docs.length>1||docs.some(hasContent);
+function put(el,text,classname=''){
+ const e=document.createElement(el);e.textContent=text;e.className=classname;return e
+}
+const options=()=>Object.keys(kinds).map(k=>'<option value="'+k+'">'+kinds[k][0]+'</option>').join('');
+const BT='https://www.btib.org/upload/files/prikaz_30-od_v_redakcii_12-09-25.pdf',ZERO='https://www.btib.org/upload/files/prikaz_27-od_v_red_20-08-25.pdf';
+function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2600)}
+function modal(title,body,ok,fn){
+ $('modalTitle').textContent=title;
+ $('inside').innerHTML=body;
+ $('error').textContent='';$('ok').disabled=false;$('ok').textContent=ok||'Закрыть';$('cancel').hidden=!ok;
+ submit=fn;$('dialog').showModal()
+}
+$('cancel').onclick=$('close').onclick=()=>$('dialog').close();
+$('form').onsubmit=e=>{e.preventDefault();try{if(submit&&submit()===false)return;$('dialog').close()}catch(err){$('error').textContent=err.message}};
+function confirmAction(title,text,action,fn){if(!hasData())fn();else modal(title,'<p>'+text+'</p>',action,fn)}
+function tabs(){
+ $('tabs').replaceChildren();
+ docs.forEach((d,i)=>{
+  const b=put('button','');
+  b.innerHTML=icon(d.type==='act'?'ClipboardCheck':'FileText');
+  b.append(put('span',tabName(d,i)));b.setAttribute('aria-pressed',String(i===current));b.onclick=()=>activate(i);
+  $('tabs').append(b)
+ });
+ $('tabs').children[current].scrollIntoView({block:'nearest',inline:'nearest'});
+ $('multiTools').hidden=$('overview').hidden=docs.length<2;
+}
+function activate(i){
+ current=i;doc=docs[i];rows=doc.rows;
+ for(const k of fields)$(k).value=doc[k];
+ for(const k of flags)$(k).checked=doc[k];
+ for(const k of ['order','act'])$(k).setAttribute('aria-pressed',String(k===doc.type));
+ tabs();render()
+}
+for(const k of ['order','act'])$(k).onclick=()=>{doc.type=k;activate(current)};
+$('appendDoc').onclick=()=>{
+ const next=newDoc();
+ docs.push(next);activate(docs.length-1);$('number').focus()
+};
+$('removeDoc').onclick=()=>modal('Удалить документ?','<p>Позиции этой вкладки будут удалены из расчёта.</p>','Удалить',()=>{
+ docs.splice(current,1);if(docs.length===1)docs[0].reference=false;activate(Math.max(0,current-1))
+});
+function reset(example){
+ docs=[newDoc()];
+ if(example){
+  const first=docs[0];Object.assign(first,{number:'123',day:'07.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'1840,00'});
+  first.rows=[row('part','3','2-6','1200,00'),row('work'),row('repair','1','1-5','300,00'),row('paint','1','6-8','160,00'),row('mat','2','1, 3-5','140,00'),row('supply','2','2','40,00')];
+  const act=newDoc('act');Object.assign(act,{number:'54',day:'14.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'240,00',uplift:true});
+  act.rows[1]=row('work','1','1-4','200,00');docs.push(act)
+ }
+ activate(0);window.scrollTo(0,0);toast(example?'Пример с двумя документами и условными суммами':'Начат новый расчёт')
+}
+$('new').onclick=()=>confirmAction('Новый расчёт','Очистить все документы? Настройки текста сохранятся.','Очистить',()=>reset(false));
+$('demo').onclick=()=>confirmAction('Заполнить пример','Заменить текущие документы примером?','Заполнить',()=>reset(true));
+function render(){
+ $('items').replaceChildren();
+ rows.forEach((r,i)=>{
+  let el=document.createElement('div');el.className='entry';
+  el.innerHTML='<div class="row"><button class="kind plain" title="Изменить строку"><span class="tile '+r.type+'">'+icon(kinds[r.type][2])+'</span><span class="name"></span></button>'+
+   [['chapter','Глава','—'],['points','Пункты',i===0?'2-6, 8':'—'],['sum','Сумма, BYN','0,00']].map(([key,title,placeholder])=>'<label><span>'+title+'</span><input aria-label="'+title+' · строка '+(i+1)+'" data-k="'+key+'" autocomplete="off" placeholder="'+placeholder+'" maxlength="'+(key==='points'?20000:key==='chapter'?8:17)+'" '+(key==='sum'?'inputmode="decimal"':'')+'></label>').join('')+
+   '<button class="icon" title="Настройки строки" aria-label="Изменить строку '+(i+1)+'">'+icon('EllipsisVertical')+'</button></div><div class="error" hidden></div>';
+  const name=el.querySelector('.name');name.textContent=kinds[r.type][0];
+  const note=[r.type==='part'&&r.rate?r.rate+' %':'',r.type==='used'&&r.limit?'до '+r.limit:'',r.prefix].filter(Boolean).join(' · ');
+  if(note){const small=document.createElement('small');small.textContent=note;name.append(small)}
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>edit(i));
+  el.querySelectorAll('input').forEach(inp=>{
+   const k=inp.dataset.k;inp.value=r[k];inp.oninput=()=>{r[k]=inp.value;update()};
+   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();let arr=[...$('items').querySelectorAll('input')],next=arr[arr.indexOf(inp)+1];if(next)next.focus();else edit(rows.length)}};
+  });
+  $('items').append(el);
+ });
+ update()
+}
+function setText(id,s){$(id).textContent=s;$(id).hidden=!s}
+function update(){
+ for(const k of fields)doc[k]=$(k).value;
+ for(const k of flags)doc[k]=$(k).checked;
+ $('tabs').children[current].querySelector('span').textContent=tabName(doc,current);
+ results=docs.map(d=>compute(d,prefs));result=results[current];overall=summary(docs,results);
+ $('count').textContent=result.count;
+ $('count').title='Количество указанных пунктов';
+ $('day').classList.toggle('bad',!validDay(doc.day));
+ $('rate').classList.toggle('bad',Number.isNaN(decimal(doc.rate,10000)));
+ $('check').classList.toggle('bad',Number.isNaN(decimal(doc.check)));
+ $('items').querySelectorAll('.bad').forEach(el=>el.classList.remove('bad'));
+ $('items').querySelectorAll('.error').forEach(el=>el.hidden=true);
+ for(const err of result.errors){
+  if(err.i<0)continue;
+  const el=$('items').children[err.i];el.querySelector('[data-k="'+err.field+'"]').classList.add('bad');
+  const errEl=el.querySelector('.error');errEl.hidden=false;errEl.textContent=err.msg
+ }
+ $('result').replaceChildren();
+ $('result').hidden=!result.lines.length;$('empty').hidden=!!result.lines.length;
+ result.lines.forEach((s,i)=>{
+  const wrap=put('div','','lineout'),meta=put('div','','result-meta');
+  const txt=put('div',s),btn=put('button','','icon');
+  btn.title='Скопировать строку '+(i+1);btn.setAttribute('aria-label',btn.title);
+  btn.innerHTML=icon('Copy');btn.onclick=()=>copy(s,btn);
+  meta.append(put('span',Array.from(s).length+' зн.'),btn);wrap.append(meta,txt);$('result').append(wrap)
+ });
+ const incomplete=[!numberOf(doc)?'номер':'',!doc.day?'дату':'',!doc.company.trim()?'организацию':''].filter(Boolean);
+ setText('notice',result.errors[0]?.msg||(result.lines.length&&incomplete.length?'Для полной ссылки укажите '+incomplete.join(', ')+'.':''));
+ $('note').textContent=result.note||'Заполните номер, дату и организацию. Здесь появится примечание для этого документа.';
+ $('note').classList.toggle('muted',!result.note);$('copyNote').disabled=!result.note;
+ $('baseLine').hidden=!doc.uplift;$('limitLine').hidden=!result.diff;
+ for(const k of ['base','total','loss','diff','net']){
+  const unknown=result.errors.length||(!result.valid&&!['base','total'].includes(k))||(!result.entered&&result.missing);
+  $(k).textContent=unknown?'—':(['loss','diff'].includes(k)&&result[k]?'−':'')+money(result[k])
+ }
+ setText('partial',result.warnings.join('\n'));
+ const delta=result.comparison;
+ const checked=delta===0?'Сумма совпадает с документом':delta!==null?'Сумма позиций '+(delta>0?'больше':'меньше')+' итога документа на '+money(Math.abs(delta))+' BYN':doc.check?'Для сверки проверьте суммы всех позиций.':'';
+ setText('reconcile',[checked,result.excluded?'Исключено из расчёта — '+money(result.excluded)+' BYN.':''].filter(Boolean).join('. '));
+ $('reconcile').classList.toggle('good',delta===0||!doc.check);
+ $('overall').textContent=overall.issues.length||!overall.included?'—':money(overall.net);
+ $('overviewMsg').textContent=overall.issues[0]||overall.alerts[0]||(overall.included?'Учтено документов — '+overall.included:'Нет документов с суммами');
+ refreshJump()
+}
+function refreshJump(){
+ $('jump').hidden=!result?.lines.length||$('outputPanel').getBoundingClientRect().top<innerHeight*0.8
+}
+$('jump').onclick=()=>$('outputPanel').scrollIntoView({behavior:'smooth'});
+window.addEventListener('scroll',refreshJump,{passive:true});
+flags.forEach(f=>$(f).onchange=update);
+fields.forEach(f=>$(f).oninput=update);
+$('day').oninput=()=>{
+ const el=$('day'),atEnd=el.selectionStart===el.value.length;
+ const digits=el.value.replace(/\D/g,'').slice(0,8);
+ if(atEnd) el.value=[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join('.');
+ update();
+};
+function edit(i){
+ const isNew=i===rows.length;
+ const r=isNew?row():rows[i];
+ modal(isNew?'Добавить строку':'Настройки строки',
+ '<label>Группа<select id="type">'+options()+'</select></label><div class="hint" id="rule"></div>'+
+ '<label>Подпись в начале строки<input id="prefix" maxlength="160" autocomplete="off"></label>'+
+ '<label id="individual">Индивидуальный износ, %<input id="own" inputmode="decimal" maxlength="7" placeholder="Как в документе"></label>'+
+ '<label id="cap">Предел по п. 222, BYN<input id="limit" inputmode="decimal" placeholder="Новая деталь за вычетом обновления"></label>'+
+ (isNew?'':'<div class="config"><button type="button" class="link" id="clone">'+icon('Copy')+'Добавить похожую</button><button type="button" class="link" style="color:#b53935" id="remove">'+icon('Trash2')+'Удалить</button></div>'),
+ isNew?'Добавить':'Сохранить',()=>{
+  if($('type').value==='part'&&Number.isNaN(decimal($('own').value,10000)))throw Error('Проверьте износ. Введите от 0 до 100 %.');
+  if($('type').value==='used'&&Number.isNaN(decimal($('limit').value)))throw Error('Проверьте сумму предела.');
+  r.type=$('type').value;r.prefix=$('prefix').value.trim();
+  r.rate=r.type==='part'?$('own').value.trim():'';
+  r.limit=r.type==='used'?$('limit').value.trim():'';
+  if(isNew)rows.push(r);render();if(isNew)focusRow(i)
+ });
+ const rules={
+  part:'Новые детали. Объединяйте только позиции с одинаковым износом. Для деталей из перечня № 27-од выберите «Без износа».',
+  zero:'Проверьте деталь и условия комплектации по <a href="'+ZERO+'" target="_blank" rel="noopener">перечню № 27-од</a>. Для новой детали по п. 227 применяется 0 %.',
+  used:'Одна деталь в строке. Введите стоимость аналогичной новой детали из калькуляции за вычетом обновления с НДС на день страхового случая. Будет взята меньшая из двух сумм.',
+  skip:'Позиции попадут в текст с отметкой об исключении. В итогах они не учитываются.',
+  work:'Для общей стоимости ремонтных и окрасочных работ. Не заполняйте одновременно отдельные строки этих работ.',
+  repair:'Укажите только стоимость ремонтных работ.',
+  paint:'Укажите только стоимость окрасочных работ.',
+  supply:'Материалы для ремонта без вычета износа.',
+  mat:'Укажите только относящуюся к случаю долю материалов по п. 222. Износ не вычитается.'
+ };
+ $('type').value=r.type;
+ $('prefix').value=r.prefix;$('own').value=r.rate;$('limit').value=r.limit;
+ function view(){
+  const k=$('type').value;$('rule').innerHTML=rules[k];$('prefix').placeholder=prefs.labels[k];
+  $('individual').hidden=k!=='part';$('cap').hidden=k!=='used';
+ }
+ $('type').onchange=view;view();
+ if(!isNew){
+  $('remove').onclick=()=>{
+   if($('remove').dataset.sure!=='1'&&(r.chapter||r.points||r.sum)){ $('remove').textContent='Точно удалить?';$('remove').dataset.sure='1';return }
+   rows.splice(i,1);$('dialog').close();render()
+  };
+  $('clone').onclick=()=>{rows.splice(i+1,0,{...r,points:'',sum:'',limit:''});$('dialog').close();render();focusRow(i+1)}
+ }
+};
+function focusRow(i){const inputs=$('items').children[i].querySelectorAll('input');inputs[rows[i].chapter?1:0].focus()}
+$('add').onclick=()=>edit(rows.length);
+$('paste').onclick=()=>{
+ modal('Ввод списком','<div class="config"><label>Группа<select id="bulkKind">'+options()+'</select></label><label>Глава для списка пунктов<input id="bulkCh" placeholder="3" maxlength="8"></label></div>'+
+ '<p>По одной группе пунктов на строку. Можно вставить столбцы из Excel в порядке «Глава / Пункты / Сумма» или разделить их точкой с запятой.</p>'+
+ '<label>Строки<textarea id="bulk" rows="6" placeholder="3; 2-6; 1200,00&#10;рем раб; 1; 1-8; 460&#10;окр мат; 2; 1, 3-5; 180"></textarea></label><div class="hint">Группу можно указать первым столбцом. Сумма необязательна. При вводе только пунктов используется глава сверху.</div>',
+ 'Добавить',()=>{
+  const list=parseBulk($('bulk').value,$('bulkKind').value,$('bulkCh').value.trim());
+  for(const item of list){
+   const ix=rows.findIndex(r=>r.type===item.type&&!filled(r)&&!r.prefix&&!r.rate);
+   if(ix===-1)rows.push(item);else rows[ix]=item
+  }
+  render();toast('Добавлено строк — '+list.length)
+ })
+};
+$('settings').onclick=()=>{
+ modal('Настроить текст','<p>Задайте начало фразы для каждой группы. После него подставятся глава, пункты и реквизиты.</p>'+
+ Object.keys(kinds).map(k=>'<label>'+kinds[k][0]+'<input maxlength="160" required id="pref-'+k+'"></label>').join('')+
+ '<label class="config"><input type="checkbox" id="amounts">Добавлять суммы после вычетов</label>'+
+ '<div class="hint">В браузере сохраняются только настройки текста.</div><button type="button" class="link" id="reset">Вернуть стандартные подписи</button>','Сохранить',()=>{
+  const labels={};for(const k of Object.keys(kinds)){labels[k]=$('pref-'+k).value.trim();if(!labels[k])throw Error('Заполните все подписи.')}
+  prefs={labels,amounts:$('amounts').checked};try{localStorage.setItem('auto-prefs-1',JSON.stringify(prefs))}catch{toast('Настройки действуют до закрытия страницы')}
+  update()
+ });
+ for(const k in kinds)$('pref-'+k).value=prefs.labels[k];$('amounts').checked=prefs.amounts;
+ $('reset').onclick=()=>{for(const k in kinds)$('pref-'+k).value=defaults[k];$('amounts').checked=false}
+};
+async function copy(s,btn){
+ try{await navigator.clipboard.writeText(s)}catch{
+  const area=document.createElement('textarea');area.value=s;area.style.position='fixed';area.style.top='0';
+  ($('dialog').open?$('inside'):document.body).append(area);area.select();
+  let success=false;try{success=document.execCommand('copy')}catch{}area.remove();
+  if(!success){
+   if($('dialog').open)$('dialog').close();
+   modal('Скопируйте выделенный текст','<textarea id="manual" readonly rows="7"></textarea>');$('manual').value=s;$('manual').select();return
+  }
+ }
+ if(!btn.original)btn.original=btn.innerHTML;
+ btn.innerHTML=icon('Check')+(btn.classList.contains('icon')?'':'Скопировано');clearTimeout(btn.timer);
+ btn.timer=setTimeout(()=>{btn.innerHTML=btn.original},1500)
+}
+function ready(){
+ if(result.lines.length)return true;
+ toast(result.errors.length?'Исправьте ошибки в документе':'Сначала укажите пункты документа');
+ (document.querySelector('.bad')||$('items').querySelector('[data-k=points]')||$('add')).focus();return false
+}
+function download(text){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+text.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));a.download='Перерасчёт.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+$('copy').onclick=()=>{if(ready())copy(result.lines.join('\n'),$('copy'))};
+$('copyNote').onclick=()=>{if(result.note)copy(result.note,$('copyNote'))};
+$('save').onclick=()=>{if(ready())download(result.lines.join('\n')+(result.note?'\n\n'+result.note:''))};
+$('summary').onclick=()=>{
+ modal('Сводка по документам','<div id="review"></div><div class="hint" id="reviewInfo"></div><div class="rowActions"><button type="button" class="primary" id="allCopy">'+icon('Copy')+'Скопировать строки</button><button type="button" id="allSave">'+icon('Download')+'Скачать TXT</button></div>');
+ let invalid=false;const lines=[],blocks=[];
+ docs.forEach((d,i)=>{
+  const r=results[i],el=put('section','','reviewDoc');
+  const header=put('div','','line');header.append(put('strong',tabName(d,i)),put('strong',d.reference?'Вне итога':r.valid&&r.entered&&!r.missing?money(r.net)+' BYN':'—'));
+  el.append(header,put('small',[d.day,d.company].filter(Boolean).join(' · ')));
+  if(!d.reference){
+   if(r.lines.length&&!r.note)el.append(put('p','Неполные реквизиты. Примечание не сформировано.','warn'));
+   if(r.errors.length||r.noPoints){invalid=true;el.append(put('p',r.errors[0]?.msg||'Добавьте пункты для всех строк.','warn'))}
+   lines.push(...r.lines);if(r.lines.length)blocks.push(r.lines.join('\n')+(r.note?'\n\n'+r.note:''));
+   if(r.comparison!==null&&r.comparison!==0)el.append(put('p','Расхождение '+signed(r.comparison)+' BYN','warn'))
+  }
+  const go=put('button','Открыть документ','link');go.type='button';go.onclick=()=>{$('dialog').close();activate(i);window.scrollTo(0,0)};
+  el.append(go);$('review').append(el)
+ });
+ const txt=overall.issues.length?overall.issues.join(' '):overall.included?'Итого с учётом износа — '+money(overall.net)+' BYN.':'Суммы не введены.';
+ $('reviewInfo').textContent=txt+' '+overall.alerts.join(' ')+' При выгрузке пропускаются документы, исключённые из общего итога. В TXT также включены примечания.';
+ $('allCopy').disabled=$('allSave').disabled=invalid||!lines.length;
+ $('allCopy').onclick=()=>copy(lines.join('\n'),$('allCopy'));$('allSave').onclick=()=>download(blocks.join('\n\n'))
+};
+$('calc').onclick=()=>{
+ const options=[
+  {label:'Работы',all:'Ремонт и окраска',a:'repair',b:'paint',input:'300 + 50,50',placeholder:'460'},
+  {label:'Запчасти и материалы',all:'Запчасти и окрасочные материалы',a:'part',b:'mat',input:'800 + 400',placeholder:'1340'}
+ ];
+ let index=0,values=[['',''],['','']];
+ modal('Разделить общую сумму',
+ '<div class="segments"><button type="button" id="labor">Работы</button><button type="button" id="supplies">Запчасти и материалы</button></div>'+
+ '<label><span id="combinedLabel"></span><input id="combined" maxlength="17" inputmode="decimal" autocomplete="off"></label>'+
+ '<label><span id="knownLabel"></span><textarea rows="3" id="known" maxlength="8000"></textarea></label>'+
+ '<span class="hint">Введите известные суммы через плюс или с новой строки. '+(doc.uplift?'В этом документе включено +20%. Вводите сюда суммы до прибавления.':'Вводите суммы в тех же ценах, что и в строках документа.')+'</span>'+
+ '<div class="groupCalc"><div class="line"><span id="firstLabel"></span><strong id="knownTotal"></strong></div><div class="line"><span id="otherLabel"></span><strong id="remaining"></strong></div></div>'+
+ '<div id="calcHint" class="hint"></div><label class="config" id="confirmRow" hidden><input type="checkbox" id="confirmReplace">Заменить заполненные суммы</label>',
+ 'Перенести суммы',()=>{
+  const plan=preview();
+  if(!plan)return false;
+  if(plan.overwrite&&!$('confirmReplace').checked)throw Error('Подтвердите замену заполненных сумм.');
+  for(const [k,value] of plan.updates){
+   let target=rows.find(r=>r.type===k);
+   if(!target){target=row(k);rows.push(target)}
+   target.sum=money(value).replace(/[\s\u00a0]/g,'')
+  }
+  render();toast('Суммы перенесены в позиции')
+ });
+ function preview(){
+  const o=options[index],left=$('combined').value,right=$('known').value;
+  values[index]=[left,right];$('error').textContent='';$('knownTotal').textContent=$('remaining').textContent='—';
+  $('confirmRow').hidden=true;$('calcHint').textContent='';$('ok').disabled=true;
+  if(!left&&!right)return;
+  try{
+   const {known,rest}=splitAmounts(left,right);
+   $('knownTotal').textContent=money(known);$('remaining').textContent=money(rest);
+   if(index===0&&rows.some(r=>r.type==='work'&&filled(r)))throw Error('Для переноса отдельных сумм освободите общую строку «Ремонт и окраска».');
+   const updates=[[o.a,known],[o.b,rest]];
+   let overwrite=false;
+   for(const [k,v] of updates){
+    const targets=rows.filter(r=>r.type===k);
+    if(targets.length>1)throw Error('Есть несколько строк «'+kinds[k][0]+'». Распределите суммы вручную.');
+    if(targets[0]?.sum&&decimal(targets[0].sum)!==v)overwrite=true
+   }
+   $('calcHint').textContent='В строки «'+kinds[o.a][0]+'» и «'+kinds[o.b][0]+'» попадут две суммы. Главы и пункты сохранятся.';
+   $('confirmRow').hidden=!overwrite;$('ok').disabled=false;
+   return {updates,overwrite}
+  }catch(e){$('error').textContent=e.message}
+ }
+ function choose(i){
+  index=i;const o=options[i];$('confirmReplace').checked=false;
+  $('labor').setAttribute('aria-pressed',String(i===0));$('supplies').setAttribute('aria-pressed',String(i===1));
+  $('combinedLabel').textContent=o.all+', BYN';$('knownLabel').textContent=kinds[o.a][0]+', BYN';
+  $('firstLabel').textContent=kinds[o.a][0];$('otherLabel').textContent=kinds[o.b][0];
+  $('combined').placeholder=o.placeholder;$('known').placeholder=o.input;
+  [$('combined').value,$('known').value]=values[i];preview()
+ }
+ $('labor').onclick=()=>choose(0);$('supplies').onclick=()=>choose(1);
+ $('combined').oninput=$('known').oninput=()=>{$('confirmReplace').checked=false;preview()};choose(0)
+};
+$('law').onclick=$('source').onclick=()=>modal('Правила перерасчёта',
+ '<p><a href="'+BT+'#page=66" target="_blank" rel="noopener">Приказ ББТС № 30-од, глава 23</a><br>Редакция от 12.09.2025. Для перерасчёта проверьте условия п. 220 и документы о выполнении и оплате ремонта по пп. 221, 224.</p>'+
+ '<p><b>Новые запчасти.</b> По пп. 216, 227 из суммы вычитается стоимость обновления. Здесь она рассчитана как сумма строки × износ в процентах / 100, с округлением вычета до копейки по строке. Процент определяет оценщик.</p>'+
+ '<p><b>Нулевой износ.</b> Сверьте наименование и условия по <a href="'+ZERO+'" target="_blank" rel="noopener">перечню № 27-од в ред. 20.08.2025</a>. Если деталь соответствует перечню, выделите её в группу «Без износа».</p>'+
+ '<p><b>Б/у детали.</b> По п. 222 укажите для каждой детали предел по калькуляции с учётом обновления и НДС. Повторно износ не вычитается.</p>'+
+ '<p><b>Работы и материалы.</b> Внесите относящиеся к ДТП суммы в BYN с учётом требований п. 222. Проверьте доли материалов, дефекты эксплуатации, особенности собственного ремонта и пересчёт валюты отдельно.</p>'+
+ '<p class="hint">Итог включает только введённые позиции. Полный размер вреда, право на перерасчёт и доплата здесь не определяются.</p>');
+$('help').onclick=()=>modal('Как пользоваться',
+ '<p><b>Документы.</b> Выберите заказ-наряд или акт. Введите реквизиты один раз. Для второго документа нажмите «Добавить документ». У каждой вкладки свои позиции и примечание.</p>'+
+ '<p><b>Текст.</b> Укажите главу и пункты, например 2-6, 8. Суммы необязательны. Нажмите на группу для настройки названия или износа. Значок рядом с каждой строкой копирует только её. В настройках текста можно изменить сокращения для всех документов.</p>'+
+ '<p><b>Разделение сумм.</b> Калькулятор определит стоимость окраски по общей сумме работ и ремонту, а окрасочные материалы — по общей стоимости запчастей с этими материалами и цене запчастей.</p>'+
+ '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. Переключатель +20% увеличивает каждую введённую сумму с округлением до копеек. Если эти 20% уже учтены, оставьте его выключенным. Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+
+ '<p><b>Общий итог.</b> Проверьте, что разные документы не подтверждают одни и те же расходы. Исключите повторный документ из сводки. Перед копированием примечания проверьте соответствие работ, тарифа и трудоёмкости документу.</p>'+
+ '<p class="hint">После обновления страницы расчёт исчезнет. Сохраните готовый текст вместе с примечаниями в TXT. Настройки текста остаются в вашем браузере.</p>');
+activate(0)

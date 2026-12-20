@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>АвтоРасчёт · Перерасчёт ремонта ТС</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="mark.svg">
+<script defer src="icons.js"></script><script defer src="model.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><nav class="wrap">
+<div class="brand"><img src="mark.svg" alt="" width="39" height="39">Авто<span>Расчёт</span></div>
+<div class="actions">
+<button class="plain" id="law" aria-label="Нормативные документы"><i data-icon="BookOpen"></i><span>Правила</span></button>
+<button class="plain" id="help" aria-label="Как пользоваться"><i data-icon="CircleHelp"></i><span>Как пользоваться</span></button>
+<div class="divider"></div>
+<button id="new"><i data-icon="Plus"></i>Новый расчёт</button></div>
+</nav></header>
+<main class="wrap">
+<section class="hero"><div><h1>Перерасчёт ремонта ТС</h1>
+<p>Укажите главы и пункты документа, чтобы получить текст для программы.</p></div>
+<img src="car.svg" alt=""></section>
+<div class="docbar">
+<div id="tabs" aria-label="Документы расчёта"></div>
+<button id="appendDoc" class="link"><i data-icon="Plus"></i>Добавить документ</button>
+<button id="demo" class="plain"><i data-icon="FileText"></i>Заполнить пример</button>
+</div>
+<div class="grid">
+<div class="left">
+<section class="card details">
+<div class="title dochead">
+<div class="segments" role="group" aria-label="Вид документа">
+<button id="order" aria-pressed="true"><i data-icon="FileText"></i>Заказ-наряд</button>
+<button id="act" aria-pressed="false"><i data-icon="ClipboardCheck"></i>Акт выполненных работ</button>
+</div>
+</div>
+<div class="fields">
+<label>Номер документа<input id="number" placeholder="Например, 123" maxlength="60" autocomplete="off"></label>
+<label>Дата<input id="day" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off"></label>
+<label class="org">Организация<input id="company" placeholder='ООО "АвтоПлюс"' maxlength="180" autocomplete="off"></label>
+<label>Износ запчастей<span class="unit"><input id="rate" inputmode="decimal" placeholder="0,00" autocomplete="off" maxlength="7"><b>%</b></span></label>
+<label>Итого по документу<span class="unit"><input id="check" inputmode="decimal" placeholder="0,00" maxlength="17" autocomplete="off"><b>BYN</b></span></label>
+<label class="tax"><input id="uplift" type="checkbox" role="switch"><span>Прибавить 20%<small>К суммам позиций</small></span></label>
+</div>
+<div id="multiTools" hidden><label class="config"><input type="checkbox" id="reference">Исключить из общего итога</label><button class="plain" id="removeDoc"><i data-icon="Trash2"></i>Удалить документ</button></div>
+</section>
+<section class="card groups">
+<div class="title"><h2>Позиции <span id="count">0</span></h2>
+<div class="gtools"><button class="link" id="calc"><i data-icon="Calculator"></i>Калькулятор</button>
+<button class="link" id="paste"><i data-icon="ClipboardPaste"></i>Ввод списком</button></div></div>
+<div class="table">
+<div class="row heading"><div>Группа</div><div>Глава</div><div>Пункты</div><div>Сумма, BYN</div></div>
+<div id="items"></div>
+</div>
+<button class="link add" id="add"><i data-icon="Plus"></i>Добавить строку</button>
+<div class="caption"><i data-icon="Info"></i><span>Вводите номера через запятую или диапазоном, например <strong>1-5, 8, 12</strong>. Суммы необязательны. Для работ заполните общую строку или укажите ремонт и окраску по отдельности.</span></div>
+</section>
+</div>
+<aside id="outputPanel">
+<section class="card output">
+<div class="title"><h2>Текст для программы</h2><button class="icon" id="settings" title="Настроить текст" aria-label="Настроить текст"><i data-icon="SlidersHorizontal"></i></button></div>
+<div class="paper" id="paper">
+<div id="empty"><i data-icon="FileText"></i><span>Укажите пункты документа</span><small>Здесь появится текст для копирования</small></div>
+<div id="result" tabindex="0" hidden></div></div>
+<div id="notice" role="status" hidden></div>
+<div class="copybar"><button class="primary" id="copy"><i data-icon="Copy"></i>Скопировать текст</button><button id="save" aria-label="Скачать текст" title="Скачать .txt"><i data-icon="Download"></i></button></div>
+</section>
+<section class="card notes"><div class="title"><h2>Примечание</h2>
+<button class="icon" id="copyNote" aria-label="Скопировать примечание" title="Скопировать примечание"><i data-icon="Copy"></i></button></div>
+<p id="note"></p></section>
+<section class="card totals">
+<div class="title"><h2>Итоги документа</h2><span class="by">BYN</span></div>
+<div id="baseLine" class="line" hidden><span>До прибавления 20%</span><strong id="base"></strong></div>
+<div class="line"><span>Сумма позиций</span><strong id="total">0,00</strong></div>
+<div class="line"><span>Вычет износа</span><strong id="loss">0,00</strong></div>
+<div class="line" id="limitLine" hidden><span>Вычет по б/у</span><strong id="diff"></strong></div>
+<div class="line final"><span>С учётом износа</span><strong id="net">0,00</strong></div>
+<div id="partial" hidden></div>
+<div id="reconcile" hidden></div>
+<div id="overview" hidden><div class="line"><b>Всего по документам</b><strong id="overall"></strong></div><div class="hint" id="overviewMsg"></div>
+<button id="summary" class="link"><i data-icon="Files"></i>Сводка и текст всех документов</button></div>
+</section>
+<div class="privacy"><i data-icon="LockKeyhole"></i>Данные обрабатываются в браузере</div>
+</aside>
+</div>
+<button id="jump" class="primary" hidden><i data-icon="FileText"></i>К тексту</button><footer><button class="plain" id="source">Приказ ББТС № 30-од от 14.09.2004, ред. 12.09.2025</button><span>Предварительный расчёт по позициям</span></footer>
+</main>
+<dialog id="dialog" aria-labelledby="modalTitle">
+<form id="form"><div class="title"><h2 id="modalTitle"></h2><button type="button" class="icon" id="close" aria-label="Закрыть"><i data-icon="X"></i></button></div>
+<div id="inside"></div><div id="error" role="alert"></div>
+<div class="bottom"><button type="button" id="cancel">Отмена</button><button class="primary" id="ok">Готово</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
