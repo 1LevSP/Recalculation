@@ -1,3 +1,4 @@
+(()=>{
 'use strict';
 const $=id=>document.getElementById(id);
 const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+paths[name]+'</svg>';
@@ -18,6 +19,10 @@ try{
 let docs=[newDoc()],current=0,doc=docs[0],rows=doc.rows;
 let result,results,overall,timer,submit;
 const hasData=()=>docs.length>1||docs.some(hasContent);
+
+// Create the first document before wiring up dialogs and secondary controls.
+activate(0);
+
 function put(el,text,classname=''){
  const e=document.createElement(el);e.textContent=text;e.className=classname;return e
 }
@@ -33,15 +38,16 @@ function modal(title,body,ok,fn){
 $('cancel').onclick=$('close').onclick=()=>$('dialog').close();
 $('form').onsubmit=e=>{e.preventDefault();try{if(submit&&submit()===false)return;$('dialog').close()}catch(err){$('error').textContent=err.message}};
 function confirmAction(title,text,action,fn){if(!hasData())fn();else modal(title,'<p>'+text+'</p>',action,fn)}
-function tabs(){
- $('tabs').replaceChildren();
+function renderTabs(){
+ const bar=$('tabs');
+ bar.replaceChildren();
  docs.forEach((d,i)=>{
   const b=put('button','');
   b.innerHTML=icon(d.type==='act'?'ClipboardCheck':'FileText');
   b.append(put('span',tabName(d,i)));b.setAttribute('aria-pressed',String(i===current));b.onclick=()=>activate(i);
-  $('tabs').append(b)
+  bar.append(b);
+  if(i===current&&docs.length>1)b.scrollIntoView({block:'nearest',inline:'nearest'})
  });
- $('tabs').children[current].scrollIntoView({block:'nearest',inline:'nearest'});
  $('multiTools').hidden=$('overview').hidden=docs.length<2;
 }
 function activate(i){
@@ -49,7 +55,7 @@ function activate(i){
  for(const k of fields)$(k).value=doc[k];
  for(const k of flags)$(k).checked=doc[k];
  for(const k of ['order','act'])$(k).setAttribute('aria-pressed',String(k===doc.type));
- tabs();render()
+ renderTabs();render()
 }
 for(const k of ['order','act'])$(k).onclick=()=>{doc.type=k;activate(current)};
 $('appendDoc').onclick=()=>{
@@ -94,7 +100,9 @@ function setText(id,s){$(id).textContent=s;$(id).hidden=!s}
 function update(){
  for(const k of fields)doc[k]=$(k).value;
  for(const k of flags)doc[k]=$(k).checked;
- $('tabs').children[current].querySelector('span').textContent=tabName(doc,current);
+ const label=$('tabs').querySelector('button[aria-pressed="true"] span');
+ if(label)label.textContent=tabName(doc,current);
+ else renderTabs();
  results=docs.map(d=>compute(d,prefs));result=results[current];overall=summary(docs,results);
  $('count').textContent=result.count;
  $('count').title='Количество указанных пунктов';
@@ -379,4 +387,4 @@ $('help').onclick=()=>modal('Как пользоваться',
  '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. По умолчанию к каждой позиции добавляется 20% НДС с округлением до копеек. Если суммы уже включают НДС, отключите «Прибавить 20% НДС». Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+
  '<p><b>Общий итог.</b> Проверьте, что разные документы не подтверждают одни и те же расходы. Исключите повторный документ из сводки. Перед копированием примечания проверьте соответствие работ, тарифа и трудоёмкости документу.</p>'+
  '<p class="hint">После обновления страницы расчёт исчезнет. Сохраните готовый текст вместе с примечаниями в TXT. Настройки текста остаются в вашем браузере.</p>');
-activate(0)
+})();
