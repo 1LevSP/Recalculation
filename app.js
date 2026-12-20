@@ -69,7 +69,7 @@ function reset(example){
  docs=[newDoc()];
  if(example){
   const first=docs[0];Object.assign(first,{number:'123',day:'07.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'1840,00',uplift:false});
-  first.rows=[row('part','3','2-6','1200,00'),row('work'),row('repair','1','1-5','300,00'),row('paint','1','6-8','160,00'),row('mat','2','1, 3-5','140,00'),row('supply','2','2','40,00')];
+  first.rows=[row('part','3','2-6','1200,00'),row('work'),row('paint','1','6-8','160,00'),row('repair','1','1-5','300,00'),row('mat','2','1, 3-5','140,00'),row('supply','2','2','40,00')];
   const act=newDoc('act');Object.assign(act,{number:'54',day:'14.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'240,00',uplift:true});
   act.rows[1]=row('work','1','1-4','200,00');docs.push(act)
  }

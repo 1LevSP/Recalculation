@@ -2,15 +2,15 @@
 const kinds={
  part:['Замена запчастей','Стоим зам запч','Package'],
  work:['Ремонт и окраска','Стоим рем и окр раб','Layers'],
- repair:['Ремонтные работы','Стоим рем раб','Wrench'],
  paint:['Окрасочные работы','Стоим окр раб','PaintRoller'],
+ repair:['Ремонтные работы','Стоим рем раб','Wrench'],
  mat:['Окрасочные материалы','Стоим окр мат','PaintBucket'],
  supply:['Ремонтные материалы','Стоим рем мат','Boxes'],
  zero:['Без износа','Стоим зам запч без износа','ShieldCheck'],
  used:['Б/у деталь','Стоим зам запч б/у','History'],
  skip:['Исключено','Не учтены','CircleMinus']
 };
-const template=['part','work','repair','paint','mat','supply'];
+const template=['part','work','paint','repair','mat','supply'];
 const defaults=Object.fromEntries(Object.keys(kinds).map(k=>[k,kinds[k][1]]));
 function row(type='part',chapter='',points='',sum=''){
  return {type,chapter,points,sum,prefix:'',rate:'',limit:''}
