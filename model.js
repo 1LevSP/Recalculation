@@ -16,10 +16,10 @@ function row(type='part',chapter='',points='',sum=''){
  return {type,chapter,points,sum,prefix:'',rate:'',limit:''}
 }
 function newDoc(type='order'){
- return {type,number:'',day:'',company:'',rate:'',check:'',uplift:false,reference:false,rows:template.map(k=>row(k))}
+ return {type,number:'',day:'',company:'',rate:'',check:'',uplift:true,reference:false,rows:template.map(k=>row(k))}
 }
 function filled(r){return [r.chapter,r.points,r.sum,r.limit].some(s=>s.trim())}
-function hasContent(d){return !!(d.number||d.day||d.company||d.rate||d.check||d.uplift||d.reference||d.rows.some(r=>filled(r)||r.prefix||r.rate))}
+function hasContent(d){return !!(d.number||d.day||d.company||d.rate||d.check||!d.uplift||d.reference||d.rows.some(r=>filled(r)||r.prefix||r.rate))}
 function decimal(s,max=99999999999){
  s=s.trim().replace(/[\u00a0\u202f]/g,' ');
  if(!s)return null;
@@ -144,24 +144,8 @@ function splitAmounts(raw,values){
  const all=decimal(raw);
  if(!Number.isFinite(all))throw Error('Введите общую сумму.');
  const list=values.split(/[+;\r\n\t]/).map(s=>s.trim()).filter(Boolean).map(s=>decimal(s));
- if(!list.length||!list.every(Number.isFinite))throw Error('Введите известные суммы через плюс или с новой строки.');
+ if(!list.length||!list.every(Number.isFinite))throw Error('Проверьте суммы в столбце. Пример суммы — 125,50.');
  const known=list.reduce((a,b)=>a+b,0);
  if(known>all)throw Error('Сумма позиций больше общей на '+money(known-all)+' BYN.');
  return {all,known,rest:all-known}
-}
-function parseBulk(input,kind,chapter){
- const list=[];
- for(const raw of input.split(/\r?\n/)){
-  if(!raw.trim())continue;
-  let cols=raw.split(/[;\t]/).map(s=>s.trim());
-  const first=cols[0].toLowerCase();
-  const found=Object.keys(kinds).find(k=>[kinds[k][0].toLowerCase(),k,kinds[k][1].toLowerCase().replace(/^стоим /,'')].includes(first))||new Map([['работы','work'],['материалы','mat'],['запчасти','part']]).get(first);
-  if(found)cols.shift();
-  if(!cols.length||cols.length>3)throw Error('Слишком много столбцов в строке '+(list.length+1)+'.');
-  let [ch,ps,sum='']=cols.length===1?[chapter,cols[0]]:cols;
-  if(!parsePoints(ps).str||Number.isNaN(decimal(sum))||(ch&&!/^[1-9]\d{0,3}(?:\.\d{1,3})?$/.test(ch)))throw Error('Проверьте строку '+(list.length+1)+'.');
-  list.push(row(found||kind,ch,ps,sum))
- }
- if(!list.length||list.length>250)throw Error('Введите от 1 до 250 строк.');
- return list
 }

@@ -49,6 +49,21 @@ label>input,label>select,.unit,label>textarea{margin-top:6px}
 input,textarea,select{display:block;border:1px solid var(--border);border-radius:8px;background:#fff;padding:0 12px;min-height:43px;width:100%;font-size:1rem;font-weight:440;outline:none;color:var(--ink);box-shadow:0 1px 2px #17243d04}
 input[type=date]{-webkit-appearance:none;appearance:none}
 textarea{padding:10px 12px;resize:vertical}
+.splitHeading{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#knownLabel,.groupCalc .line>span{display:flex;align-items:center;gap:8px}
+#knownLabel{color:var(--ink);font-weight:600}
+#knownLabel .tile{width:30px;height:30px}
+.groupCalc .tile{width:24px;height:24px;border-radius:7px}
+.groupCalc .tile svg{width:16px;height:16px}
+#swapInputs{font-size:.82rem;min-height:28px;padding:2px 6px;gap:5px;background:#eff5ff}
+#swapInputs:hover{background:#deebff}
+#swapInputs span{font-size:1.1rem;line-height:1}
+#known{margin-top:6px;max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:8px}
+#known label{display:grid;grid-template-columns:42px 1fr;align-items:center;text-align:center;background:#f4f7fc;color:#627594;font-variant-numeric:tabular-nums}
+#known label+label{border-top:1px solid var(--border)}
+#known input{margin:0;border:0;border-left:1px solid var(--border);border-radius:0;box-shadow:none;outline-offset:-2px;min-height:40px}
+#known label:focus-within{color:#2358cb;background:#e6eeff}
+#known input:focus{outline:2px solid #5586f5}
 input::placeholder,textarea::placeholder{font-weight:400;color:#8998ae}
 select{appearance:none;padding-right:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23546683' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center no-repeat}
 input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid #2663e923;border-color:#5586f5}
@@ -84,9 +99,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 #empty small{font-size:.835rem;color:var(--muted);font-weight:400}
 #empty svg{color:#7d9de1;width:36px;height:36px;stroke-width:1.5;margin-bottom:8px}
 #result{margin:0;padding:5px 13px;align-self:start;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.5;min-width:0}
-.lineout{align-items:start;padding:11px 0;gap:8px;justify-content:space-between}
+.lineout{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;font:inherit;background:transparent;border:0;border-radius:0}
+.lineout:hover,.lineout:focus-visible{background:#eaf1ff;box-shadow:0 0 0 5px #eaf1ff;color:var(--blue)}
 .lineout+.lineout{border-top:1px solid var(--faint)}
-.lineout button{min-height:28px;width:28px;margin-right:-5px}
+.copy-status{min-height:28px;padding:0 5px}
 .lineout svg{width:16px;height:16px}
 .copybar{margin-top:16px;gap:10px}
 .copybar button{height:45px}
@@ -137,7 +153,7 @@ footer{padding-top:16px;gap:3px}input{padding:0 9px}.caption{font-size:.825rem}.
 /* Document switcher and form */
 .hero{padding:24px 0 22px}
 .hero img{height:115%;right:1%}
-.docbar,#tabs,.segments,.gtools,#multiTools,.tax,.result-meta,.rowActions{display:flex;align-items:center}
+.docbar,#tabs,.segments,#multiTools,.tax,.result-meta,.rowActions{display:flex;align-items:center}
 .docbar{margin:0 0 17px;gap:12px}
 #tabs{overflow:auto;gap:6px;min-width:0;scrollbar-width:thin;padding:2px}
 #tabs button{background:#e8eef8;min-height:38px;max-width:245px;border-color:transparent;color:#4e617b}
@@ -165,7 +181,6 @@ input[role=switch]:focus-visible{outline:3px solid #a7c3ff}
 #multiTools{padding-top:12px;margin-top:14px;border-top:1px solid var(--faint);justify-content:space-between;gap:5px}
 #removeDoc{color:#994639;font-size:.85rem}
 #multiTools .config{font-size:.87rem}
-.gtools{gap:14px}
 .groups .title{margin-bottom:13px}
 .row{grid-template-columns:minmax(172px,1.58fr) minmax(59px,.48fr) minmax(88px,1.03fr) minmax(106px,.91fr) 32px}
 .entry{padding:8px 0}
@@ -181,11 +196,13 @@ input[role=switch]:focus-visible{outline:3px solid #a7c3ff}
 .result-meta{color:var(--muted);font-size:.8rem;justify-content:space-between;margin-bottom:4px}
 .result-meta>span{display:flex;align-items:center;gap:6px}
 .result-meta svg{width:16px}
-.result-meta button,.notes button{color:var(--blue)}
+.copy-status,.notes button{color:var(--blue)}
 .paper{min-height:154px}
 .notes .title{margin-bottom:8px}
-.notes p{font-size:.94rem;line-height:1.55;overflow-wrap:anywhere}
-.notes .muted{color:var(--muted)}
+#copyNote{min-width:34px;font-size:.8rem}
+#note{display:block;width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.94rem;font-weight:400;line-height:1.55;color:var(--ink);background:transparent;border:0;padding:0;min-height:0}
+#note:disabled{color:var(--muted);opacity:1}
+#note:enabled:hover,#note:focus-visible{background:#eaf1ff;box-shadow:0 0 0 5px #eaf1ff;color:var(--blue)}
 .notes{padding-top:15px;padding-bottom:19px}
 #reconcile,.message{margin-top:13px;padding:10px 12px;color:#8f4e0e;background:#fff5e3;border-radius:8px;font-size:.9rem}
 #reconcile.good,.good{background:#e5f8ee;color:#087259}
@@ -218,7 +235,7 @@ button:disabled{cursor:default}
  .tax{grid-column:span 2;display:flex;height:auto;padding:2px 0}.tax small{display:inline;margin-left:9px}
  .docbar{flex-wrap:wrap;gap:6px;margin-bottom:10px}#tabs{flex-basis:100%}#demo,#appendDoc{font-size:.86rem}
  .segments button{padding:7px 9px;white-space:normal}.dochead .segments svg{display:none}
- .gtools{gap:8px}.gtools .link svg{display:none}.row{gap:7px}
+ #calc svg{display:none}.row{gap:7px}
 }
 @media(max-width:620px){
  .hero p{font-size:.885rem}.hero{padding:16px 3px 12px}
@@ -230,7 +247,6 @@ button:disabled{cursor:default}
  .row{grid-template-columns:.58fr 1.08fr 1fr;gap:6px 9px}
  .groups .title{flex-wrap:wrap;gap:3px;margin-bottom:0}
  .groups .title .link{max-width:none;white-space:nowrap;font-size:.805rem}
- .groups .gtools{gap:3px}
  .kind{grid-column:1/3;min-height:33px}.entry{padding:10px 0}
  .fields label{font-size:.84rem}.tax small{font-size:.78rem}
  #inside .segments button{font-size:.84rem}
@@ -238,7 +254,7 @@ button:disabled{cursor:default}
 }
 @media(max-width:390px){
  #tabs button{font-size:.83rem}#appendDoc,#demo{font-size:.79rem}
- .tax small{display:block;margin-left:0}.groups .title{display:block}.groups .gtools{justify-content:space-between}
+ .tax small{display:block;margin-left:0}.groups .title{flex-wrap:wrap}
  #multiTools{flex-wrap:wrap}
 }
 #review{display:grid;gap:12px}

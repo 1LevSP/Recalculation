@@ -41,14 +41,13 @@
 <label class="org">Организация<input id="company" placeholder='ООО "АвтоПлюс"' maxlength="180" autocomplete="off"></label>
 <label>Износ запчастей<span class="unit"><input id="rate" inputmode="decimal" placeholder="0,00" autocomplete="off" maxlength="7"><b>%</b></span></label>
 <label>Итого по документу<span class="unit"><input id="check" inputmode="decimal" placeholder="0,00" maxlength="17" autocomplete="off"><b>BYN</b></span></label>
-<label class="tax"><input id="uplift" type="checkbox" role="switch"><span>Прибавить 20%<small>К суммам позиций</small></span></label>
+<label class="tax"><input id="uplift" type="checkbox" role="switch" checked><span>Прибавить 20% НДС<small>К суммам позиций</small></span></label>
 </div>
 <div id="multiTools" hidden><label class="config"><input type="checkbox" id="reference">Исключить из общего итога</label><button class="plain" id="removeDoc"><i data-icon="Trash2"></i>Удалить документ</button></div>
 </section>
 <section class="card groups">
 <div class="title"><h2>Позиции <span id="count">0</span></h2>
-<div class="gtools"><button class="link" id="calc"><i data-icon="Calculator"></i>Калькулятор</button>
-<button class="link" id="paste"><i data-icon="ClipboardPaste"></i>Ввод списком</button></div></div>
+<button class="link" id="calc"><i data-icon="Calculator"></i>Калькулятор</button></div>
 <div class="table">
 <div class="row heading"><div>Группа</div><div>Глава</div><div>Пункты</div><div>Сумма, BYN</div></div>
 <div id="items"></div>
@@ -67,11 +66,11 @@
 <div class="copybar"><button class="primary" id="copy"><i data-icon="Copy"></i>Скопировать текст</button><button id="save" aria-label="Скачать текст" title="Скачать .txt"><i data-icon="Download"></i></button></div>
 </section>
 <section class="card notes"><div class="title"><h2>Примечание</h2>
-<button class="icon" id="copyNote" aria-label="Скопировать примечание" title="Скопировать примечание"><i data-icon="Copy"></i></button></div>
-<p id="note"></p></section>
+<button class="plain" id="copyNote" aria-label="Скопировать примечание" title="Скопировать примечание" disabled><i data-icon="Copy"></i></button></div>
+<button type="button" id="note" disabled></button></section>
 <section class="card totals">
 <div class="title"><h2>Итоги документа</h2><span class="by">BYN</span></div>
-<div id="baseLine" class="line" hidden><span>До прибавления 20%</span><strong id="base"></strong></div>
+<div id="baseLine" class="line" hidden><span>Сумма без НДС</span><strong id="base"></strong></div>
 <div class="line"><span>Сумма позиций</span><strong id="total">0,00</strong></div>
 <div class="line"><span>Вычет износа</span><strong id="loss">0,00</strong></div>
 <div class="line" id="limitLine" hidden><span>Вычет по б/у</span><strong id="diff"></strong></div>

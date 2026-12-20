@@ -62,7 +62,7 @@ $('removeDoc').onclick=()=>modal('Удалить документ?','<p>Пози
 function reset(example){
  docs=[newDoc()];
  if(example){
-  const first=docs[0];Object.assign(first,{number:'123',day:'07.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'1840,00'});
+  const first=docs[0];Object.assign(first,{number:'123',day:'07.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'1840,00',uplift:false});
   first.rows=[row('part','3','2-6','1200,00'),row('work'),row('repair','1','1-5','300,00'),row('paint','1','6-8','160,00'),row('mat','2','1, 3-5','140,00'),row('supply','2','2','40,00')];
   const act=newDoc('act');Object.assign(act,{number:'54',day:'14.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'240,00',uplift:true});
   act.rows[1]=row('work','1','1-4','200,00');docs.push(act)
@@ -111,16 +111,19 @@ function update(){
  $('result').replaceChildren();
  $('result').hidden=!result.lines.length;$('empty').hidden=!!result.lines.length;
  result.lines.forEach((s,i)=>{
-  const wrap=put('div','','lineout'),meta=put('div','','result-meta');
-  const txt=put('div',s),btn=put('button','','icon');
-  btn.title='Скопировать строку '+(i+1);btn.setAttribute('aria-label',btn.title);
-  btn.innerHTML=icon('Copy');btn.onclick=()=>copy(s,btn);
-  meta.append(put('span',Array.from(s).length+' зн.'),btn);wrap.append(meta,txt);$('result').append(wrap)
+  const wrap=put('button','','lineout'),meta=put('span','','result-meta');
+  const status=put('span','','copy-status');
+  wrap.type='button';wrap.title='Скопировать строку '+(i+1);
+  wrap.setAttribute('aria-label',wrap.title+' — '+s);
+  status.innerHTML=icon('Copy');wrap.onclick=()=>copy(s,status);
+  meta.append(put('span',Array.from(s).length+' зн.'),status);
+  wrap.append(meta,put('span',s));$('result').append(wrap)
  });
  const incomplete=[!numberOf(doc)?'номер':'',!doc.day?'дату':'',!doc.company.trim()?'организацию':''].filter(Boolean);
  setText('notice',result.errors[0]?.msg||(result.lines.length&&incomplete.length?'Для полной ссылки укажите '+incomplete.join(', ')+'.':''));
  $('note').textContent=result.note||'Заполните номер, дату и организацию. Здесь появится примечание для этого документа.';
- $('note').classList.toggle('muted',!result.note);$('copyNote').disabled=!result.note;
+ $('note').disabled=$('copyNote').disabled=!result.note;
+ $('note').title=result.note?'Скопировать примечание':'';
  $('baseLine').hidden=!doc.uplift;$('limitLine').hidden=!result.diff;
  for(const k of ['base','total','loss','diff','net']){
   const unknown=result.errors.length||(!result.valid&&!['base','total'].includes(k))||(!result.entered&&result.missing);
@@ -193,19 +196,6 @@ function edit(i){
 };
 function focusRow(i){const inputs=$('items').children[i].querySelectorAll('input');inputs[rows[i].chapter?1:0].focus()}
 $('add').onclick=()=>edit(rows.length);
-$('paste').onclick=()=>{
- modal('Ввод списком','<div class="config"><label>Группа<select id="bulkKind">'+options()+'</select></label><label>Глава для списка пунктов<input id="bulkCh" placeholder="3" maxlength="8"></label></div>'+
- '<p>По одной группе пунктов на строку. Можно вставить столбцы из Excel в порядке «Глава / Пункты / Сумма» или разделить их точкой с запятой.</p>'+
- '<label>Строки<textarea id="bulk" rows="6" placeholder="3; 2-6; 1200,00&#10;рем раб; 1; 1-8; 460&#10;окр мат; 2; 1, 3-5; 180"></textarea></label><div class="hint">Группу можно указать первым столбцом. Сумма необязательна. При вводе только пунктов используется глава сверху.</div>',
- 'Добавить',()=>{
-  const list=parseBulk($('bulk').value,$('bulkKind').value,$('bulkCh').value.trim());
-  for(const item of list){
-   const ix=rows.findIndex(r=>r.type===item.type&&!filled(r)&&!r.prefix&&!r.rate);
-   if(ix===-1)rows.push(item);else rows[ix]=item
-  }
-  render();toast('Добавлено строк — '+list.length)
- })
-};
 $('settings').onclick=()=>{
  modal('Настроить текст','<p>Задайте начало фразы для каждой группы. После него подставятся глава, пункты и реквизиты.</p>'+
  Object.keys(kinds).map(k=>'<label>'+kinds[k][0]+'<input maxlength="160" required id="pref-'+k+'"></label>').join('')+
@@ -242,7 +232,7 @@ function download(text){
  a.href=URL.createObjectURL(new Blob(['\ufeff'+text.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));a.download='Перерасчёт.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 $('copy').onclick=()=>{if(ready())copy(result.lines.join('\n'),$('copy'))};
-$('copyNote').onclick=()=>{if(result.note)copy(result.note,$('copyNote'))};
+$('note').onclick=$('copyNote').onclick=()=>{if(result.note)return copy(result.note,$('copyNote'))};
 $('save').onclick=()=>{if(ready())download(result.lines.join('\n')+(result.note?'\n\n'+result.note:''))};
 $('summary').onclick=()=>{
  modal('Сводка по документам','<div id="review"></div><div class="hint" id="reviewInfo"></div><div class="rowActions"><button type="button" class="primary" id="allCopy">'+icon('Copy')+'Скопировать строки</button><button type="button" id="allSave">'+icon('Download')+'Скачать TXT</button></div>');
@@ -267,15 +257,17 @@ $('summary').onclick=()=>{
 };
 $('calc').onclick=()=>{
  const options=[
-  {label:'Работы',all:'Ремонт и окраска',a:'repair',b:'paint',input:'300 + 50,50',placeholder:'460'},
-  {label:'Запчасти и материалы',all:'Запчасти и окрасочные материалы',a:'part',b:'mat',input:'800 + 400',placeholder:'1340'}
+  {all:'Ремонт и окраска',a:'repair',b:'paint',placeholder:'460'},
+  {all:'Запчасти и окрасочные материалы',a:'part',b:'mat',placeholder:'1340'}
  ];
- let index=0,values=[['',''],['','']];
+ let index=0,values=[['',[]],['',[]]];
  modal('Разделить общую сумму',
  '<div class="segments"><button type="button" id="labor">Работы</button><button type="button" id="supplies">Запчасти и материалы</button></div>'+
  '<label><span id="combinedLabel"></span><input id="combined" maxlength="17" inputmode="decimal" autocomplete="off"></label>'+
- '<label><span id="knownLabel"></span><textarea rows="3" id="known" maxlength="8000"></textarea></label>'+
- '<span class="hint">Введите известные суммы через плюс или с новой строки. '+(doc.uplift?'В этом документе включено +20%. Вводите сюда суммы до прибавления.':'Вводите суммы в тех же ценах, что и в строках документа.')+'</span>'+
+ '<div><div class="splitHeading"><label id="knownLabel" for="amount1"></label>'+
+ '<button type="button" class="link" id="swapInputs"><span aria-hidden="true">⇅</span> Поменять местами</button></div>'+
+ '<div id="known" role="group" aria-labelledby="knownLabel"></div></div>'+
+ '<span class="hint">Вводите по одной сумме и нажимайте Enter или вставьте весь столбец. '+(doc.uplift?'Введите суммы без НДС. При расчёте добавится 20% НДС.':'Используйте цены из строк документа.')+'</span>'+
  '<div class="groupCalc"><div class="line"><span id="firstLabel"></span><strong id="knownTotal"></strong></div><div class="line"><span id="otherLabel"></span><strong id="remaining"></strong></div></div>'+
  '<div id="calcHint" class="hint"></div><label class="config" id="confirmRow" hidden><input type="checkbox" id="confirmReplace">Заменить заполненные суммы</label>',
  'Перенести суммы',()=>{
@@ -289,13 +281,52 @@ $('calc').onclick=()=>{
   }
   render();toast('Суммы перенесены в позиции')
  });
+ const column=$('known');
+ function addAmount(value=''){
+  const n=column.childElementCount+1, line=document.createElement('label');
+  line.textContent=n;
+  const input=document.createElement('input');
+  input.id='amount'+n;input.inputMode='decimal';input.autocomplete='off';
+  input.placeholder='0,00';input.value=value;
+  input.setAttribute('aria-label',$('knownLabel').textContent+', сумма '+n);
+  line.append(input);column.append(line)
+ }
+ function drawAmounts(list){
+  column.replaceChildren();
+  list.forEach(value=>addAmount(value));
+  while(column.childElementCount<3||column.lastChild.lastChild.value)addAmount()
+ }
+ function changed(){
+  $('confirmReplace').checked=false;
+  if(column.lastChild.lastChild.value)addAmount();
+  preview()
+ }
+ column.onkeydown=$('combined').onkeydown=e=>{
+  if(e.key!=='Enter'&&e.key!=='+')return;
+  e.preventDefault();
+  const next=e.target===$('combined')?column.firstChild:e.target.parentNode.nextElementSibling;
+  if(next)next.lastChild.focus()
+ };
+ column.onpaste=e=>{
+  const raw=e.clipboardData.getData('text/plain');
+  if(!/[+;\r\n\t]/.test(raw))return;
+  e.preventDefault();
+  const pasted=raw.split(/[+;\r\n\t]/).map(s=>s.trim()).filter(Boolean);
+  if(!pasted.length)return;
+  const pos=Array.from(column.children).indexOf(e.target.parentNode);
+  const list=values[index][1].slice();
+  list.splice(pos,1,...pasted);
+  drawAmounts(list);
+  column.children[pos+pasted.length].lastChild.focus();
+  changed()
+ };
  function preview(){
-  const o=options[index],left=$('combined').value,right=$('known').value;
-  values[index]=[left,right];$('error').textContent='';$('knownTotal').textContent=$('remaining').textContent='—';
+  const o=options[index],left=$('combined').value,list=Array.from(column.children,line=>line.lastChild.value);
+  values[index]=[left,list];$('error').textContent='';$('knownTotal').textContent=$('remaining').textContent='—';
   $('confirmRow').hidden=true;$('calcHint').textContent='';$('ok').disabled=true;
-  if(!left&&!right)return;
+  if(!list.some(s=>s.trim()))return;
   try{
-   const {known,rest}=splitAmounts(left,right);
+   const {known,rest}=splitAmounts(left,list.join('\n'));
    $('knownTotal').textContent=money(known);$('remaining').textContent=money(rest);
    if(index===0&&rows.some(r=>r.type==='work'&&filled(r)))throw Error('Для переноса отдельных сумм освободите общую строку «Ремонт и окраска».');
    const updates=[[o.a,known],[o.b,rest]];
@@ -310,16 +341,29 @@ $('calc').onclick=()=>{
    return {updates,overwrite}
   }catch(e){$('error').textContent=e.message}
  }
+ function categoryLabel(id,type,suffix=''){
+  const badge=put('span','','tile '+type);
+  badge.innerHTML=icon(kinds[type][2]);
+  $(id).replaceChildren(badge,kinds[type][0]+suffix)
+ }
  function choose(i){
   index=i;const o=options[i];$('confirmReplace').checked=false;
   $('labor').setAttribute('aria-pressed',String(i===0));$('supplies').setAttribute('aria-pressed',String(i===1));
-  $('combinedLabel').textContent=o.all+', BYN';$('knownLabel').textContent=kinds[o.a][0]+', BYN';
-  $('firstLabel').textContent=kinds[o.a][0];$('otherLabel').textContent=kinds[o.b][0];
-  $('combined').placeholder=o.placeholder;$('known').placeholder=o.input;
-  [$('combined').value,$('known').value]=values[i];preview()
+  $('combinedLabel').textContent=o.all+', BYN';categoryLabel('knownLabel',o.a,', BYN');
+  $('swapInputs').title='Вводить в столбце «'+kinds[o.b][0]+'»';
+  categoryLabel('firstLabel',o.a);categoryLabel('otherLabel',o.b);
+  $('combined').placeholder=o.placeholder;
+  $('combined').value=values[i][0];drawAmounts(values[i][1]);column.scrollTop=0;preview()
  }
  $('labor').onclick=()=>choose(0);$('supplies').onclick=()=>choose(1);
- $('combined').oninput=$('known').oninput=()=>{$('confirmReplace').checked=false;preview()};choose(0)
+ $('swapInputs').onclick=()=>{
+  const scroll=column.scrollTop;
+  const o=options[index];
+  [o.a,o.b]=[o.b,o.a];
+  choose(index);
+  column.scrollTop=scroll
+ };
+ $('combined').oninput=column.oninput=changed;choose(0)
 };
 $('law').onclick=$('source').onclick=()=>modal('Правила перерасчёта',
  '<p><a href="'+BT+'#page=66" target="_blank" rel="noopener">Приказ ББТС № 30-од, глава 23</a><br>Редакция от 12.09.2025. Для перерасчёта проверьте условия п. 220 и документы о выполнении и оплате ремонта по пп. 221, 224.</p>'+
@@ -332,7 +376,7 @@ $('help').onclick=()=>modal('Как пользоваться',
  '<p><b>Документы.</b> Выберите заказ-наряд или акт. Введите реквизиты один раз. Для второго документа нажмите «Добавить документ». У каждой вкладки свои позиции и примечание.</p>'+
  '<p><b>Текст.</b> Укажите главу и пункты, например 2-6, 8. Суммы необязательны. Нажмите на группу для настройки названия или износа. Значок рядом с каждой строкой копирует только её. В настройках текста можно изменить сокращения для всех документов.</p>'+
  '<p><b>Разделение сумм.</b> Калькулятор определит стоимость окраски по общей сумме работ и ремонту, а окрасочные материалы — по общей стоимости запчастей с этими материалами и цене запчастей.</p>'+
- '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. Переключатель +20% увеличивает каждую введённую сумму с округлением до копеек. Если эти 20% уже учтены, оставьте его выключенным. Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+
+ '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. По умолчанию к каждой позиции добавляется 20% НДС с округлением до копеек. Если суммы уже включают НДС, отключите «Прибавить 20% НДС». Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+
  '<p><b>Общий итог.</b> Проверьте, что разные документы не подтверждают одни и те же расходы. Исключите повторный документ из сводки. Перед копированием примечания проверьте соответствие работ, тарифа и трудоёмкости документу.</p>'+
  '<p class="hint">После обновления страницы расчёт исчезнет. Сохраните готовый текст вместе с примечаниями в TXT. Настройки текста остаются в вашем браузере.</p>');
 activate(0)
