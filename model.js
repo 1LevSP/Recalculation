@@ -111,7 +111,7 @@ function compute(d,prefs){
   const ref=(d.type==='act'?'акт вып раб ':numberOf(d)?'з-н.':'з-н. ')+requisites(d);
   const label=r.prefix.trim()||prefs.labels[type];
   const text=[label,'согл',(chapter?'гл.'+chapter+' ':'')+'п.'+points.str,ref.trim()].join(' ');
-  out.lineAmounts.push(input);
+  out.lineAmounts.push(amount);
   out.lines.push(text+(prefs.amounts&&net!==null&&type!=='skip'?' — '+money(net)+' BYN':''));
  }
  if(out.noPoints)warn('Строк без пунктов — '+out.noPoints+'. Они учитываются только при расчёте сумм.');

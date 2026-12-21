@@ -83,6 +83,7 @@ function render(){
   let el=document.createElement('div');el.className='entry';
   el.innerHTML='<div class="row"><button class="kind plain" title="Изменить строку"><span class="tile '+r.type+'">'+icon(kinds[r.type][2])+'</span><span class="name"></span></button>'+
    [['chapter','Глава','—'],['points','Пункты',i===0?'2-6, 8':'—'],['sum','Сумма, BYN','0,00']].map(([key,title,placeholder])=>'<label><span>'+title+'</span><input aria-label="'+title+' · строка '+(i+1)+'" data-k="'+key+'" autocomplete="off" placeholder="'+placeholder+'" maxlength="'+(key==='points'?20000:key==='chapter'?8:17)+'" '+(key==='sum'?'inputmode="decimal"':'')+'></label>').join('')+
+   '<div class="vat-cell"><span>С НДС</span><output aria-label="Сумма с НДС, BYN · строка '+(i+1)+'"></output></div>'+
    '<button class="icon" title="Настройки строки" aria-label="Изменить строку '+(i+1)+'">'+icon('EllipsisVertical')+'</button></div><div class="error" hidden></div>';
   const name=el.querySelector('.name');name.textContent=kinds[r.type][0];
   const note=[r.type==='part'&&r.rate?r.rate+' %':'',r.type==='used'&&r.limit?'до '+r.limit:'',r.prefix].filter(Boolean).join(' · ');
@@ -99,6 +100,12 @@ function setText(id,s){$(id).textContent=s;$(id).hidden=!s}
 function update(){
  for(const k of fields)doc[k]=$(k).value;
  for(const k of flags)doc[k]=$(k).checked;
+ $('positions').classList.toggle('with-vat',doc.uplift);
+ if(doc.uplift)$('items').querySelectorAll('.vat-cell output').forEach((cell,i)=>{
+  const input=decimal(rows[i].sum);
+  const value=Number.isFinite(input)?money(increase(input)):'—';
+  if(cell.value!==value)cell.value=value
+ });
  const label=$('tabs').querySelector('button[aria-pressed="true"] span');
  if(label)label.textContent=tabName(doc,current);
  else renderTabs();
@@ -124,7 +131,7 @@ function update(){
   const amount=result.lineAmounts[i];
   const value=amount===null?'—':money(amount)+' BYN';
   const sum=put('span',value,'line-amount');
-  sum.title='Введённая сумма позиции';
+  sum.title=doc.uplift?'Сумма позиции с НДС':'Введённая сумма позиции';
   wrap.setAttribute('aria-label',wrap.title+' — сумма позиции '+value+' — '+s);
   status.innerHTML=icon('Copy');wrap.onclick=()=>copy(s,status);
   wrap.append(sum,status,put('span',s,'line-text'));$('result').append(wrap)

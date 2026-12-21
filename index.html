@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>АвтоРасчёт · Перерасчёт ремонта ТС</title>
-<link rel="stylesheet" href="style.css?v=78f46e824e">
+<link rel="stylesheet" href="style.css?v=8b394bf84e">
 <link rel="icon" href="mark.svg">
 <script defer src="icons.js?v=53456ae16f"></script>
-<script defer src="model.js?v=f38c819b46"></script>
-<script defer src="app.js?v=70c229876e"></script>
+<script defer src="model.js?v=6f884a392b"></script>
+<script defer src="app.js?v=0b5abc4458"></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -50,8 +50,8 @@
 <section class="card groups">
 <div class="title"><h2>Позиции <span id="count">0</span></h2>
 <button class="link" id="calc"><i data-icon="Calculator"></i>Калькулятор</button></div>
-<div class="table">
-<div class="row heading"><div>Группа</div><div>Глава</div><div>Пункты</div><div>Сумма, BYN</div></div>
+<div class="table" id="positions">
+<div class="row heading"><div>Группа</div><div>Глава</div><div>Пункты</div><div>Сумма, BYN</div><div class="vat-cell">С НДС</div></div>
 <div id="items"></div>
 </div>
 <button class="link add" id="add"><i data-icon="Plus"></i>Добавить строку</button>
