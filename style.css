@@ -6,7 +6,7 @@ body{margin:0;color:var(--ink);background:var(--bg);font:400 1rem/1.48 Inter,Ari
 body:has(dialog[open]){overflow:hidden}
 button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit;min-width:0}
 button,a,input,select{touch-action:manipulation}
-button,.brand,nav,.actions,.title,.line,footer,.copybar,.privacy,.caption,.kind,.bottom,.config,.lineout{display:flex;align-items:center}
+button,.brand,nav,.actions,.title,.line,footer,.privacy,.caption,.kind,.bottom,.config,.lineout{display:flex;align-items:center}
 button{border:1px solid var(--border);border-radius:9px;justify-content:center;gap:8px;font-size:.9rem;font-weight:550;min-height:41px;padding:8px 15px;cursor:pointer;background:white;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
 button:hover{color:var(--blue);background:#f3f7ff;border-color:#acc4fc}
 button:active{transform:translateY(1px)}
@@ -102,12 +102,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .lineout{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;font:inherit;background:transparent;border:0;border-radius:0}
 .lineout:hover,.lineout:focus-visible{background:#eaf1ff;box-shadow:0 0 0 5px #eaf1ff;color:var(--blue)}
 .lineout+.lineout{border-top:1px solid var(--faint)}
-.copy-status{min-height:28px;padding:0 5px}
+.copy-status{min-height:28px;padding:0 5px;display:flex;align-items:center;gap:6px;justify-self:end;font-size:.8rem}
 .lineout svg{width:16px;height:16px}
-.copybar{margin-top:16px;gap:10px}
-.copybar button{height:45px}
-#copy{flex:1;font-size:.95rem}
-#save{color:#435978;width:46px}
 .line{font-size:.94rem;gap:10px;margin-top:11px;color:#4f6079;flex-wrap:wrap}
 .line strong{color:var(--ink);font-weight:590;font-variant-numeric:tabular-nums}
 .final{font-weight:590;color:var(--ink);margin-top:17px;padding-top:16px;border-top:1px solid var(--faint)}
@@ -153,7 +149,7 @@ footer{padding-top:16px;gap:3px}input{padding:0 9px}.caption{font-size:.825rem}.
 /* Document switcher and form */
 .hero{padding:24px 0 22px}
 .hero img{height:115%;right:1%}
-.docbar,#tabs,.segments,#multiTools,.tax,.result-meta,.rowActions{display:flex;align-items:center}
+.docbar,#tabs,.segments,#multiTools,.tax,.rowActions{display:flex;align-items:center}
 .docbar{margin:0 0 17px;gap:12px}
 #tabs{overflow:auto;gap:6px;min-width:0;scrollbar-width:thin;padding:2px}
 #tabs button{background:#e8eef8;min-height:38px;max-width:245px;border-color:transparent;color:#4e617b}
@@ -192,10 +188,16 @@ input[role=switch]:focus-visible{outline:3px solid #a7c3ff}
 .kind .tile{min-width:32px}
 .heading{font-weight:550}
 #result{margin:0;font:inherit;white-space:normal;overflow-wrap:anywhere;line-height:1.48}
-.lineout{align-items:stretch;display:block;padding:13px 2px}
-.result-meta{color:var(--muted);font-size:.8rem;justify-content:space-between;margin-bottom:4px}
-.result-meta>span{display:flex;align-items:center;gap:6px}
-.result-meta svg{width:16px}
+#result{container-type:inline-size}
+.lineout{display:grid;grid-template-columns:fit-content(55%) minmax(0,1fr);align-items:center;gap:2px 12px;padding:13px 2px}
+.line-amount{min-width:0;padding:6px 10px;border:1px solid #d5e2fa;border-radius:9px;background:#fff;box-shadow:0 1px 2px #17243d08;text-align:center;font-size:.875rem;font-weight:620;font-variant-numeric:tabular-nums;color:var(--ink)}
+.line-text{grid-column:1/-1}
+@container (min-width:480px){
+ .lineout{grid-template-columns:130px minmax(0,1fr) auto;gap:0 16px}
+ .line-amount{padding:10px 6px}
+ .line-text{grid-column:2;grid-row:1}
+ .copy-status{grid-column:3;grid-row:1}
+}
 .copy-status,.notes button{color:var(--blue)}
 .paper{min-height:154px}
 .notes .title{margin-bottom:8px}
@@ -264,7 +266,6 @@ button:disabled{cursor:default}
 @media(max-width:620px){.rowActions button{font-size:.875rem;flex-basis:100%}}
 #paper{max-height:490px}
 .lineout{padding:10px 0}
-.result-meta{margin-bottom:2px}
 #tabs button{flex-shrink:0}
 
 #toast{pointer-events:none}

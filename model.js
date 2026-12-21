@@ -2,15 +2,15 @@
 const kinds={
  part:['Замена запчастей','Стоим зам запч','Package'],
  work:['Ремонт и окраска','Стоим рем и окр раб','Layers'],
- paint:['Окрасочные работы','Стоим окр раб','PaintRoller'],
- repair:['Ремонтные работы','Стоим рем раб','Wrench'],
  mat:['Окрасочные материалы','Стоим окр мат','PaintBucket'],
+ repair:['Ремонтные работы','Стоим рем раб','Wrench'],
+ paint:['Окрасочные работы','Стоим окр раб','PaintRoller'],
  supply:['Ремонтные материалы','Стоим рем мат','Boxes'],
  zero:['Без износа','Стоим зам запч без износа','ShieldCheck'],
  used:['Б/у деталь','Стоим зам запч б/у','History'],
  skip:['Исключено','Не учтены','CircleMinus']
 };
-const template=['part','work','paint','repair','mat','supply'];
+const template=['part','work','mat','repair','paint','supply'];
 const defaults=Object.fromEntries(Object.keys(kinds).map(k=>[k,kinds[k][1]]));
 function row(type='part',chapter='',points='',sum=''){
  return {type,chapter,points,sum,prefix:'',rate:'',limit:''}
@@ -68,7 +68,7 @@ function parsePoints(s){
  return {str:parts.join(', '),items};
 }
 function compute(d,prefs){
- const out={base:0,total:0,loss:0,diff:0,net:0,excluded:0,count:0,entered:0,missing:0,noPoints:0,lines:[],errors:[],warnings:[],note:docNote(d),comparison:null};
+ const out={base:0,total:0,loss:0,diff:0,net:0,excluded:0,count:0,entered:0,missing:0,noPoints:0,lines:[],lineAmounts:[],errors:[],warnings:[],note:docNote(d),comparison:null};
  const warn=s=>{if(!out.warnings.includes(s))out.warnings.push(s)};
  const fail=(i,field,msg)=>out.errors.push({i,field,msg});
  const seen=new Set(),baseRate=decimal(d.rate,10000),control=decimal(d.check);
@@ -111,13 +111,14 @@ function compute(d,prefs){
   const ref=(d.type==='act'?'акт вып раб ':numberOf(d)?'з-н.':'з-н. ')+requisites(d);
   const label=r.prefix.trim()||prefs.labels[type];
   const text=[label,'согл',(chapter?'гл.'+chapter+' ':'')+'п.'+points.str,ref.trim()].join(' ');
+  out.lineAmounts.push(input);
   out.lines.push(text+(prefs.amounts&&net!==null&&type!=='skip'?' — '+money(net)+' BYN':''));
  }
  if(out.noPoints)warn('Строк без пунктов — '+out.noPoints+'. Они учитываются только при расчёте сумм.');
  if(out.missing&&out.entered)warn('Итог неполный. Строк без суммы — '+out.missing+'.');
  out.valid=!out.errors.length&&canDeduct;
  out.net=out.valid?out.total-out.loss-out.diff:null;
- if(out.errors.length)out.lines=[];
+ if(out.errors.length){out.lines=[];out.lineAmounts=[]}
  if(Number.isFinite(control)&&!out.errors.length&&!out.missing&&(out.entered||out.excluded))out.comparison=out.total+out.excluded-control;
  return out
 }

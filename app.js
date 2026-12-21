@@ -69,7 +69,7 @@ function reset(example){
  docs=[newDoc()];
  if(example){
   const first=docs[0];Object.assign(first,{number:'123',day:'07.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'1840,00',uplift:false});
-  first.rows=[row('part','3','2-6','1200,00'),row('work'),row('paint','1','6-8','160,00'),row('repair','1','1-5','300,00'),row('mat','2','1, 3-5','140,00'),row('supply','2','2','40,00')];
+  first.rows=[row('part','3','2-6','1200,00'),row('work'),row('mat','2','1, 3-5','140,00'),row('repair','1','1-5','300,00'),row('paint','1','6-8','160,00'),row('supply','2','2','40,00')];
   const act=newDoc('act');Object.assign(act,{number:'54',day:'14.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'240,00',uplift:true});
   act.rows[1]=row('work','1','1-4','200,00');docs.push(act)
  }
@@ -90,7 +90,6 @@ function render(){
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>edit(i));
   el.querySelectorAll('input').forEach(inp=>{
    const k=inp.dataset.k;inp.value=r[k];inp.oninput=()=>{r[k]=inp.value;update()};
-   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();let arr=[...$('items').querySelectorAll('input')],next=arr[arr.indexOf(inp)+1];if(next)next.focus();else edit(rows.length)}};
   });
   $('items').append(el);
  });
@@ -119,13 +118,16 @@ function update(){
  $('result').replaceChildren();
  $('result').hidden=!result.lines.length;$('empty').hidden=!!result.lines.length;
  result.lines.forEach((s,i)=>{
-  const wrap=put('button','','lineout'),meta=put('span','','result-meta');
+  const wrap=put('button','','lineout');
   const status=put('span','','copy-status');
   wrap.type='button';wrap.title='Скопировать строку '+(i+1);
-  wrap.setAttribute('aria-label',wrap.title+' — '+s);
+  const amount=result.lineAmounts[i];
+  const value=amount===null?'—':money(amount)+' BYN';
+  const sum=put('span',value,'line-amount');
+  sum.title='Введённая сумма позиции';
+  wrap.setAttribute('aria-label',wrap.title+' — сумма позиции '+value+' — '+s);
   status.innerHTML=icon('Copy');wrap.onclick=()=>copy(s,status);
-  meta.append(put('span',Array.from(s).length+' зн.'),status);
-  wrap.append(meta,put('span',s));$('result').append(wrap)
+  wrap.append(sum,status,put('span',s,'line-text'));$('result').append(wrap)
  });
  const incomplete=[!numberOf(doc)?'номер':'',!doc.day?'дату':'',!doc.company.trim()?'организацию':''].filter(Boolean);
  setText('notice',result.errors[0]?.msg||(result.lines.length&&incomplete.length?'Для полной ссылки укажите '+incomplete.join(', ')+'.':''));
@@ -152,7 +154,66 @@ function refreshJump(){
 $('jump').onclick=()=>$('outputPanel').scrollIntoView({behavior:'smooth'});
 window.addEventListener('scroll',refreshJump,{passive:true});
 flags.forEach(f=>$(f).onchange=update);
-fields.forEach(f=>$(f).oninput=update);
+function plainKey(e){
+ return !e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey
+}
+function canLeaveField(input,left){
+ return input.selectionStart===null||(
+  input.selectionStart===input.selectionEnd&&input.selectionStart===(left?0:input.value.length)
+ )
+}
+function moveDetail(e){
+ if(!plainKey(e)||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+ const input=e.currentTarget;
+ const grid=matchMedia('(max-width:740px)').matches
+  ?[['order','act'],['number','day'],['company'],['rate','check'],['uplift']]
+  :[['order','act'],['number','day','company'],['rate','check','uplift']];
+ const row=grid.findIndex(line=>line.includes(input.id));
+ const col=grid[row].indexOf(input.id);
+ let next;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  const left=e.key==='ArrowLeft';
+  if(input.tagName==='INPUT'&&!canLeaveField(input,left))return;
+  next=grid[row][col+(left?-1:1)]
+ }else{
+  const line=grid[row+(e.key==='ArrowUp'?-1:1)];
+  if(line)next=line[Math.min(col,line.length-1)]
+ }
+ e.preventDefault();
+ if(next)$(next).focus()
+}
+for(const id of ['order','act','uplift'])$(id).onkeydown=moveDetail;
+fields.forEach((f,i)=>{
+ $(f).oninput=update;
+ $(f).onkeydown=e=>{
+  if(e.key!=='Enter')return moveDetail(e);
+  if(!plainKey(e))return;
+  e.preventDefault();
+  const next=fields[i+1];
+  (next?$(next):$('items').querySelector('input')||$('add')).focus()
+ }
+});
+$('items').onkeydown=e=>{
+ const input=e.target;
+ if(!input.matches('input[data-k]')||!plainKey(e))return;
+ const entry=input.closest('.entry');
+ let next;
+ if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+  const adjacent=e.key==='ArrowUp'?entry.previousElementSibling:entry.nextElementSibling;
+  next=adjacent?.querySelector('[data-k="'+input.dataset.k+'"]')
+ }else if(e.key==='Enter'){
+  const inputs=[...$('items').querySelectorAll('input')];
+  next=inputs[inputs.indexOf(input)+1];
+  if(!next){e.preventDefault();edit(rows.length);return}
+ }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  const left=e.key==='ArrowLeft';
+  if(!canLeaveField(input,left))return;
+  const cells=[...entry.querySelectorAll('input')];
+  next=cells[cells.indexOf(input)+(left?-1:1)]
+ }else return;
+ e.preventDefault();
+ next?.focus()
+};
 $('day').oninput=()=>{
  const el=$('day'),atEnd=el.selectionStart===el.value.length;
  const digits=el.value.replace(/\D/g,'').slice(0,8);
@@ -230,18 +291,11 @@ async function copy(s,btn){
  btn.innerHTML=icon('Check')+(btn.classList.contains('icon')?'':'Скопировано');clearTimeout(btn.timer);
  btn.timer=setTimeout(()=>{btn.innerHTML=btn.original},1500)
 }
-function ready(){
- if(result.lines.length)return true;
- toast(result.errors.length?'Исправьте ошибки в документе':'Сначала укажите пункты документа');
- (document.querySelector('.bad')||$('items').querySelector('[data-k=points]')||$('add')).focus();return false
-}
 function download(text){
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+text.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));a.download='Перерасчёт.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-$('copy').onclick=()=>{if(ready())copy(result.lines.join('\n'),$('copy'))};
 $('note').onclick=$('copyNote').onclick=()=>{if(result.note)return copy(result.note,$('copyNote'))};
-$('save').onclick=()=>{if(ready())download(result.lines.join('\n')+(result.note?'\n\n'+result.note:''))};
 $('summary').onclick=()=>{
  modal('Сводка по документам','<div id="review"></div><div class="hint" id="reviewInfo"></div><div class="rowActions"><button type="button" class="primary" id="allCopy">'+icon('Copy')+'Скопировать строки</button><button type="button" id="allSave">'+icon('Download')+'Скачать TXT</button></div>');
  let invalid=false;const lines=[],blocks=[];
@@ -386,5 +440,5 @@ $('help').onclick=()=>modal('Как пользоваться',
  '<p><b>Разделение сумм.</b> Калькулятор определит стоимость окраски по общей сумме работ и ремонту, а окрасочные материалы — по общей стоимости запчастей с этими материалами и цене запчастей.</p>'+
  '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. По умолчанию к каждой позиции добавляется 20% НДС с округлением до копеек. Если суммы уже включают НДС, отключите «Прибавить 20% НДС». Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+
  '<p><b>Общий итог.</b> Проверьте, что разные документы не подтверждают одни и те же расходы. Исключите повторный документ из сводки. Перед копированием примечания проверьте соответствие работ, тарифа и трудоёмкости документу.</p>'+
- '<p class="hint">После обновления страницы расчёт исчезнет. Сохраните готовый текст вместе с примечаниями в TXT. Настройки текста остаются в вашем браузере.</p>');
+ '<p class="hint">После обновления страницы расчёт исчезнет. Нажмите на нужную строку или примечание, чтобы скопировать текст. Настройки текста остаются в вашем браузере.</p>');
 })();
