@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>АвтоРасчёт · Перерасчёт ремонта ТС</title>
-<link rel="stylesheet" href="style.css?v=02af95d5d7">
+<link rel="stylesheet" href="style.css?v=d402e1ca1a">
 <link rel="icon" href="mark.svg">
 <script defer src="icons.js?v=d109e9a3e3"></script>
-<script defer src="model.js?v=9591451ee1"></script>
-<script defer src="app.js?v=217448998b"></script>
+<script defer src="model.js?v=a1661a7d17"></script>
+<script defer src="app.js?v=2ebed9be53"></script>
 </head>
 <body>
 <header><nav class="wrap">
@@ -36,6 +36,7 @@
 <button id="order" aria-pressed="true"><i data-icon="FileText"></i>Заказ-наряд</button>
 <button id="act" aria-pressed="false"><i data-icon="ClipboardCheck"></i>Акт выполненных работ</button>
 </div>
+<label class="config defect-switch"><input id="defects" type="checkbox" role="switch" aria-controls="proportion">Дефекты эксплуатации</label>
 </div>
 <div class="fields">
 <label>Номер документа<input id="number" placeholder="Например, 123" maxlength="60" autocomplete="off"></label>
@@ -46,6 +47,17 @@
 <label class="tax"><input id="uplift" type="checkbox" role="switch" checked><span>Прибавить 20% НДС<small>К суммам позиций</small></span></label>
 </div>
 <div id="multiTools" hidden><label class="config"><input type="checkbox" id="reference">Исключить из общего итога</label><button class="plain" id="removeDoc"><i data-icon="Trash2"></i>Удалить документ</button></div>
+</section>
+<section class="card" id="proportion" hidden aria-labelledby="proportionTitle">
+<div class="title"><h2 id="proportionTitle">Окрасочные материалы по пропорции</h2><span class="by">BYN</span></div>
+<div class="material-fields">
+<label><span id="orderPaintLabel">Всего по заказу-наряду</span><input id="orderPaint" inputmode="decimal" maxlength="17" autocomplete="off" placeholder="0,00"></label>
+<label>По основной калькуляции ремонта<input id="repairPaint" inputmode="decimal" maxlength="17" autocomplete="off" placeholder="0,00"></label>
+<label>По калькуляции устранения дефектов эксплуатации<input id="defectPaint" inputmode="decimal" maxlength="17" autocomplete="off" placeholder="0,00"></label>
+</div>
+<div class="hint" id="materialHint"></div>
+<div class="error" id="materialError" role="alert" hidden></div>
+<div class="material-result"><span>Доля на устранение дефектов</span><output id="formula" for="orderPaint repairPaint defectPaint">—</output></div>
 </section>
 <section class="card groups">
 <div class="title"><h2>Позиции <span id="count">0</span></h2>
@@ -68,7 +80,11 @@
 </section>
 <section class="card notes"><div class="title"><h2>Примечание</h2>
 <button class="plain" id="copyNote" aria-label="Скопировать примечание" title="Скопировать примечание" disabled><i data-icon="Copy"></i></button></div>
-<button type="button" id="note" disabled></button></section>
+<button type="button" class="note-text" id="note" disabled></button></section>
+<section class="card notes" id="materialNotes" hidden>
+<div class="title"><h2>Примечание по пропорции</h2>
+<button class="plain" id="copyMaterialNote" aria-label="Скопировать примечание по пропорции" title="Скопировать примечание по пропорции" disabled><i data-icon="Copy"></i></button></div>
+<button type="button" class="note-text" id="materialNote" disabled></button></section>
 <section class="card totals">
 <div class="title"><h2>Итоги документа</h2><span class="by">BYN</span></div>
 <div id="baseLine" class="line" hidden><span>Сумма без НДС</span><strong id="base"></strong></div>

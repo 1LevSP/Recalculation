@@ -225,10 +225,10 @@ input[role=switch]:focus-visible{outline:3px solid #a7c3ff}
 .copy-status,.notes button{color:var(--blue)}
 .paper{min-height:154px}
 .notes .title{margin-bottom:8px}
-#copyNote{min-width:34px;font-size:.8rem}
-#note{display:block;width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.94rem;font-weight:400;line-height:1.55;color:var(--ink);background:transparent;border:0;padding:0;min-height:0}
-#note:disabled{color:var(--muted);opacity:1}
-#note:enabled:hover,#note:focus-visible{background:#eaf1ff;box-shadow:0 0 0 5px #eaf1ff;color:var(--blue)}
+.notes .plain{min-width:34px;font-size:.8rem}
+.notes .note-text{display:block;width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.94rem;font-weight:400;line-height:1.55;color:var(--ink);background:transparent;border:0;padding:0;min-height:0}
+.note-text:disabled{color:var(--muted);opacity:1}
+.note-text:enabled:hover,.note-text:focus-visible{background:#eaf1ff;box-shadow:0 0 0 5px #eaf1ff;color:var(--blue)}
 .notes{padding-top:15px;padding-bottom:19px}
 #reconcile,.message{margin-top:13px;padding:10px 12px;color:#8f4e0e;background:#fff5e3;border-radius:8px;font-size:.9rem}
 #reconcile.good,.good{background:#e5f8ee;color:#087259}
@@ -294,3 +294,29 @@ button:disabled{cursor:default}
 
 #toast{pointer-events:none}
 @media(max-width:960px){#toast{bottom:68px}}
+.dochead{flex-wrap:wrap}
+.defect-switch{cursor:pointer;color:var(--ink);min-height:34px}
+.material-fields{display:grid;gap:10px}
+.material-fields label{display:grid;grid-template-columns:1fr 30%;gap:12px;align-items:center}
+.material-fields input{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#materialHint{margin:12px 0}
+.material-result{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:12px 14px;border:1px solid #d5e2fa;border-radius:10px;background:#f5f8ff;font-size:.89rem;font-weight:530}
+.material-result output,#materialSum{font-variant-numeric:tabular-nums;font-weight:620;overflow-wrap:anywhere}
+.material-result output{color:#204fae}
+#materialError{margin-bottom:10px}
+.calculated .kind{grid-column:1/4}
+#materialSum{padding:9px 8px;line-height:22px;border-radius:8px;background:#f4f7fc;font-size:.91rem;text-align:right}
+@media(max-width:740px){
+ .dochead .segments{flex:0 1 auto}
+ .defect-switch{width:100%}
+ .material-fields label{grid-template-columns:1fr minmax(100px,30%)}
+}
+@media(max-width:620px){
+ .calculated .kind,.with-vat .calculated .kind{grid-area:1/1/2/-1;margin:0}
+ #materialSum{grid-column:1/-1}
+ .with-vat #materialSum{grid-column:1/-2;align-self:end}
+}
+@media(max-width:480px){
+ .material-fields label{grid-template-columns:1fr;gap:5px}
+ .material-fields input{text-align:left}
+}

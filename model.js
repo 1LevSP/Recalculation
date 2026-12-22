@@ -16,10 +16,11 @@ function row(type='part',chapter='',points='',sum=''){
  return {type,chapter,points,sum,prefix:'',rate:'',limit:''}
 }
 function newDoc(type='order'){
- return {type,number:'',day:'',company:'',rate:'',check:'',uplift:true,reference:false,rows:template.map(k=>row(k))}
+ return {type,number:'',day:'',company:'',rate:'',check:'',uplift:true,reference:false,
+  defects:false,orderPaint:'',repairPaint:'',defectPaint:'',rows:template.map(k=>row(k))}
 }
 function filled(r){return [r.chapter,r.points,r.sum,r.limit].some(s=>s.trim())}
-function hasContent(d){return !!(d.number||d.day||d.company||d.rate||d.check||!d.uplift||d.reference||d.rows.some(r=>filled(r)||r.prefix||r.rate))}
+function hasContent(d){return !!(d.number||d.day||d.company||d.rate||d.check||!d.uplift||d.reference||d.defects||d.orderPaint||d.repairPaint||d.defectPaint||d.rows.some(r=>filled(r)||r.prefix||r.rate))}
 function decimal(s,max=99999999999){
  s=s.trim().replace(/[\u00a0\u202f]/g,' ');
  if(!s)return null;
@@ -49,6 +50,40 @@ function documentsNote(docs){
  if(!references.length)return '';
  return 'Перечень работ, стоимость нормо-часа и нормативная трудоёмкость восстановительного ремонта соответствуют '+references.join('; ')+'.'
 }
+const materialFields=['orderPaint','repairPaint','defectPaint'];
+function paintProportion(d){
+ const values=materialFields.map(k=>decimal(d[k]));
+ const [order,repair,defect]=values;
+ const bad=values.findIndex(Number.isNaN);
+ if(bad!==-1)return {field:materialFields[bad],error:'Введите неотрицательную сумму с точностью до копеек.'};
+ if(repair===0)return {field:'repairPaint',error:'Сумма по основной калькуляции должна быть больше нуля.'};
+ if(values.includes(null))return {pending:values.some(v=>v!==null)};
+ // Multiply in kopecks without losing precision and round the final quotient once.
+ const divisor=BigInt(repair);
+ const sum=Number((BigInt(order)*BigInt(defect)+divisor/2n)/divisor);
+ if(sum>99999999999)return {error:'Слишком большая сумма по пропорции. Проверьте исходные значения.'};
+ const formula=money(order)+' × '+money(defect)+' / '+money(repair)+' = '+money(sum)+' BYN';
+ const source=(d.type==='act'?'акту выполненных работ':'заказу-наряду')+
+  (validDay(d.day)&&requisites(d)?' '+requisites(d).replace(/[.;]+$/,''):'');
+ const note=[
+  'Стоимость окрасочных материалов по Д.Э. принята из пропорции:',
+  'x = '+formula+';',
+  'где '+money(order)+' BYN — окрасочные материалы согласно '+source+';',
+  money(repair)+' BYN — окрасочные материалы согласно калькуляции восстановительного ремонта (калькуляция прилагается);',
+  money(defect)+' BYN — окрасочные материалы согласно калькуляции устранения эксплуатационных дефектов (калькуляция прилагается).'
+ ].join('\n');
+ return {sum,formula,note}
+}
+// Keep manual material rows untouched while the calculated row replaces them.
+function positionRows(d,proportion){
+ if(!d.defects)return d.rows;
+ const rows=d.rows.filter(r=>r.type!=='mat');
+ const index=d.rows.findIndex(r=>r.type==='mat');
+ const calculated=row('mat','','',proportion.sum==null?'':money(proportion.sum));
+ calculated.proportional=true;
+ rows.splice(index<0?2:index,0,calculated);
+ return rows
+}
 function parsePoints(s){
  s=s.trim().replace(/[–—−]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s*[,;]\s*/g,',').replace(/\s+/g,',');
  if(!s)return {str:'',items:[]};
@@ -72,6 +107,9 @@ function parsePoints(s){
 }
 function compute(d,prefs){
  const out={base:0,total:0,loss:0,diff:0,net:0,excluded:0,count:0,entered:0,missing:0,noPoints:0,lines:[],lineDetails:[],errors:[],warnings:[],note:documentsNote([d]),comparison:null};
+ out.proportion=d.defects?paintProportion(d):null;
+ out.rows=positionRows(d,out.proportion);
+ if(out.proportion?.pending||out.proportion?.error)out.missing++;
  const warn=s=>{if(!out.warnings.includes(s))out.warnings.push(s)};
  const fail=(i,field,msg)=>out.errors.push({i,field,msg});
  const seen=new Set(),baseRate=decimal(d.rate,10000),control=decimal(d.check);
@@ -81,7 +119,7 @@ function compute(d,prefs){
  if(!validDay(d.day))fail(-1,'day','Проверьте дату. Используйте формат ДД.ММ.ГГГГ.');
  if(Number.isNaN(baseRate)){canDeduct=false;warn('Износ должен быть от 0 до 100 %.')}
  if(Number.isNaN(control))warn('Проверьте итог по документу.');
- for(const [i,r] of d.rows.entries()){
+ for(const [i,r] of out.rows.entries()){
   if(!filled(r))continue;
   const chapter=r.chapter.trim(),type=r.type;
   if(combined&&separate&&type==='work'){fail(i,'points','Оставьте общую строку работ или две отдельные, чтобы не учесть работы дважды.');continue}
@@ -110,10 +148,11 @@ function compute(d,prefs){
     else{net=Math.min(amount,cap);out.diff+=amount-net}
    }
   }
-  if(!points.str){out.noPoints++;continue}
+  if(!points.str&&!r.proportional){out.noPoints++;continue}
   const ref=(d.type==='act'?'акт вып раб ':numberOf(d)?'з-н.':'з-н. ')+requisites(d);
   const label=r.prefix.trim()||prefs.labels[type];
-  const text=[label,'согл',(chapter?'гл.'+chapter+' ':'')+'п.'+points.str,ref.trim()].join(' ');
+  const text=r.proportional?'Стоимость окр. материалов согласно пропорции':
+   [label,'согл',(chapter?'гл.'+chapter+' ':'')+'п.'+points.str,ref.trim()].join(' ');
   out.lineDetails.push({type,amount});
   out.lines.push(text+(prefs.amounts&&net!==null&&type!=='skip'?' — '+money(net)+' BYN':''));
  }
@@ -131,12 +170,12 @@ function summary(docs,results){
  docs.forEach((d,i)=>{
   if(d.reference)return;
   const r=results[i],name=tabName(d,i);
-  if(!d.rows.some(filled)&&!d.check)return;
+  if(!r.rows.some(filled)&&!d.check&&!r.missing)return;
   totals.included++;
   if(!r.valid||r.missing||!r.entered&& !r.excluded){totals.issues.push(name+' — проверьте суммы и вычеты.');return}
   if(r.comparison!==null&&r.comparison!==0||Number.isNaN(decimal(d.check)))totals.issues.push(name+' — итог не совпадает с документом.');
   const key=(d.type+'|'+numberOf(d)+'|'+d.day+'|'+d.company).replace(/\s/g,'').toLowerCase();
-  const signature=d.rows.filter(filled).map(x=>x.type+':'+decimal(x.sum)).sort().join('|')+'|'+d.uplift;
+  const signature=r.rows.filter(filled).map(x=>x.type+':'+decimal(x.sum)).sort().join('|')+'|'+d.uplift;
   if(numberOf(d)&&keys.has(key))totals.issues.push(name+' — повторяются реквизиты. Проверьте и исключите повторный документ.');
   else if(signatures.has(signature))totals.alerts.push(name+' — суммы и группы повторяются. Убедитесь, что расходы учтены один раз.');
   keys.add(key);signatures.add(signature);
