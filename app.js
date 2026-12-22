@@ -26,6 +26,12 @@ activate(0);
 function put(el,text,classname=''){
  const e=document.createElement(el);e.textContent=text;e.className=classname;return e
 }
+function categoryBadge(type){
+ const badge=put('span','','tile '+type);
+ badge.innerHTML=icon(kinds[type][2]);
+ badge.title=kinds[type][0];
+ return badge
+}
 const options=()=>Object.keys(kinds).map(k=>'<option value="'+k+'">'+kinds[k][0]+'</option>').join('');
 const BT='https://www.btib.org/upload/files/prikaz_30-od_v_redakcii_12-09-25.pdf',ZERO='https://www.btib.org/upload/files/prikaz_27-od_v_red_20-08-25.pdf';
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2600)}
@@ -128,19 +134,19 @@ function update(){
   const wrap=put('button','','lineout');
   const status=put('span','','copy-status');
   wrap.type='button';wrap.title='Скопировать строку '+(i+1);
-  const amount=result.lineAmounts[i];
+  const {type,amount}=result.lineDetails[i];
   const value=amount===null?'—':money(amount)+' BYN';
   const sum=put('span',value,'line-amount');
   sum.title=doc.uplift?'Сумма позиции с НДС':'Введённая сумма позиции';
-  wrap.setAttribute('aria-label',wrap.title+' — сумма позиции '+value+' — '+s);
+  wrap.setAttribute('aria-label',wrap.title+' — '+kinds[type][0]+' — сумма позиции '+value+' — '+s);
   status.innerHTML=icon('Copy');wrap.onclick=()=>copy(s,status);
-  wrap.append(sum,status,put('span',s,'line-text'));$('result').append(wrap)
+  wrap.append(categoryBadge(type),sum,status,put('span',s,'line-text'));$('result').append(wrap)
  });
  const incomplete=[!numberOf(doc)?'номер':'',!doc.day?'дату':'',!doc.company.trim()?'организацию':''].filter(Boolean);
  setText('notice',result.errors[0]?.msg||(result.lines.length&&incomplete.length?'Для полной ссылки укажите '+incomplete.join(', ')+'.':''));
- $('note').textContent=result.note||'Заполните номер, дату и организацию. Здесь появится примечание для этого документа.';
- $('note').disabled=$('copyNote').disabled=!result.note;
- $('note').title=result.note?'Скопировать примечание':'';
+ $('note').textContent=overall.note||'Заполните номер, дату и организацию. Здесь появится общее примечание.';
+ $('note').disabled=$('copyNote').disabled=!overall.note;
+ $('note').title=overall.note?'Скопировать примечание':'';
  $('baseLine').hidden=!doc.uplift;$('limitLine').hidden=!result.diff;
  for(const k of ['base','total','loss','diff','net']){
   const unknown=result.errors.length||(!result.valid&&!['base','total'].includes(k))||(!result.entered&&result.missing);
@@ -302,7 +308,7 @@ function download(text){
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+text.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));a.download='Перерасчёт.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-$('note').onclick=$('copyNote').onclick=()=>{if(result.note)return copy(result.note,$('copyNote'))};
+$('note').onclick=$('copyNote').onclick=()=>{if(overall.note)return copy(overall.note,$('copyNote'))};
 $('summary').onclick=()=>{
  modal('Сводка по документам','<div id="review"></div><div class="hint" id="reviewInfo"></div><div class="rowActions"><button type="button" class="primary" id="allCopy">'+icon('Copy')+'Скопировать строки</button><button type="button" id="allSave">'+icon('Download')+'Скачать TXT</button></div>');
  let invalid=false;const lines=[],blocks=[];
@@ -411,9 +417,7 @@ $('calc').onclick=()=>{
   }catch(e){$('error').textContent=e.message}
  }
  function categoryLabel(id,type,suffix=''){
-  const badge=put('span','','tile '+type);
-  badge.innerHTML=icon(kinds[type][2]);
-  $(id).replaceChildren(badge,kinds[type][0]+suffix)
+  $(id).replaceChildren(categoryBadge(type),kinds[type][0]+suffix)
  }
  function choose(i){
   index=i;const o=options[i];$('confirmReplace').checked=false;
@@ -442,7 +446,7 @@ $('law').onclick=$('source').onclick=()=>modal('Правила перерасч�
  '<p><b>Работы и материалы.</b> Внесите относящиеся к ДТП суммы в BYN с учётом требований п. 222. Проверьте доли материалов, дефекты эксплуатации, особенности собственного ремонта и пересчёт валюты отдельно.</p>'+
  '<p class="hint">Итог включает только введённые позиции. Полный размер вреда, право на перерасчёт и доплата здесь не определяются.</p>');
 $('help').onclick=()=>modal('Как пользоваться',
- '<p><b>Документы.</b> Выберите заказ-наряд или акт. Введите реквизиты один раз. Для второго документа нажмите «Добавить документ». У каждой вкладки свои позиции и примечание.</p>'+
+ '<p><b>Документы.</b> Выберите заказ-наряд или акт. Для следующего документа нажмите «Добавить документ». У каждой вкладки свои позиции. Общее примечание перечисляет документы в порядке вкладок, когда заполнены номер, дата и организация.</p>'+
  '<p><b>Текст.</b> Укажите главу и пункты, например 2-6, 8. Суммы необязательны. Нажмите на группу для настройки названия или износа. Значок рядом с каждой строкой копирует только её. В настройках текста можно изменить сокращения для всех документов.</p>'+
  '<p><b>Разделение сумм.</b> Калькулятор определит стоимость окраски по общей сумме работ и ремонту, а окрасочные материалы — по общей стоимости запчастей с этими материалами и цене запчастей.</p>'+
  '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. По умолчанию к каждой позиции добавляется 20% НДС с округлением до копеек. Если суммы уже включают НДС, отключите «Прибавить 20% НДС». Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+

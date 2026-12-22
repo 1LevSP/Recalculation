@@ -85,6 +85,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .kind small{display:block;color:var(--muted);font-weight:450;margin-top:3px}
 .tile{border-radius:9px;display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;background:#e8f0ff;color:#2564e8}
 .work{color:#07866b;background:#ddf7ee}
+.tile.work svg{width:21px;height:21px}
 .mat{color:#c47815;background:#fff2da}
 .zero{color:#8252c8;background:#f3ecfd}
 .used{color:#16778c;background:#def6fc}
@@ -103,7 +104,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
 .lineout:hover,.lineout:focus-visible{background:#eaf1ff;box-shadow:0 0 0 5px #eaf1ff;color:var(--blue)}
 .lineout+.lineout{border-top:1px solid var(--faint)}
 .copy-status{min-height:28px;padding:0 5px;display:flex;align-items:center;gap:6px;justify-self:end;font-size:.8rem}
-.lineout svg{width:16px;height:16px}
+.copy-status svg{width:16px;height:16px}
 .line{font-size:.94rem;gap:10px;margin-top:11px;color:#4f6079;flex-wrap:wrap}
 .line strong{color:var(--ink);font-weight:590;font-variant-numeric:tabular-nums}
 .final{font-weight:590;color:var(--ink);margin-top:17px;padding-top:16px;border-top:1px solid var(--faint)}
@@ -208,14 +209,17 @@ input[role=switch]:focus-visible{outline:3px solid #a7c3ff}
 }
 #result{margin:0;font:inherit;white-space:normal;overflow-wrap:anywhere;line-height:1.48}
 #result{container-type:inline-size}
-.lineout{display:grid;grid-template-columns:fit-content(55%) minmax(0,1fr);align-items:center;gap:2px 12px;padding:13px 2px}
+.lineout{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 9px;padding:13px 2px}
 .line-amount{min-width:0;padding:6px 10px;border:1px solid #d5e2fa;border-radius:9px;background:#fff;box-shadow:0 1px 2px #17243d08;text-align:center;font-size:.875rem;font-weight:620;font-variant-numeric:tabular-nums;color:var(--ink)}
 .line-text{grid-column:1/-1}
+@container (width < 480px){
+ .line-amount{justify-self:start;max-width:100%}
+}
 @container (min-width:480px){
- .lineout{grid-template-columns:130px minmax(0,1fr) auto;gap:0 16px}
+ .lineout{grid-template-columns:34px 130px minmax(0,1fr) auto;gap:0 10px}
  .line-amount{padding:10px 6px}
- .line-text{grid-column:2;grid-row:1}
- .copy-status{grid-column:3;grid-row:1}
+ .line-text{grid-column:3;grid-row:1}
+ .copy-status{grid-column:4;grid-row:1}
 }
 .copy-status,.notes button{color:var(--blue)}
 .paper{min-height:154px}
