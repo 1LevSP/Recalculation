@@ -18,10 +18,32 @@ try{
 }catch{}
 let docs=[newDoc()],current=0,doc=docs[0],rows=doc.rows;
 let result,results,overall,timer,submit;
-const hasData=()=>docs.length>1||docs.some(hasContent);
+let wordPanel;
+const hasData=()=>docs.length>1||docs.some(hasContent)||wordPanel?.hasData();
 
 // Create the first document before wiring up dialogs and secondary controls.
 activate(0);
+
+// Keep the regular calculator independent of the optional Word files.
+$('experimental').onclick=async()=>{
+ const button=$('experimental');
+ const opening=$('wordPanel').hidden;
+ if(opening&&!wordPanel){
+  button.disabled=true;
+  try{
+   const load=src=>new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=src;script.onload=resolve;script.onerror=reject;document.head.append(script)
+   });
+   await load('experimental/word.js?v=79c78b7a1a');
+   wordPanel=createWordPanel({$,load,toast,setText,read:()=>({docs,current,results,prefs})})
+  }catch{toast('Не удалось открыть экспорт Word. Проверьте папку experimental.');return}
+  finally{button.disabled=false}
+ }
+ $('wordPanel').hidden=!opening;
+ button.setAttribute('aria-pressed',String(opening));
+ if(opening){wordPanel.update();$('wordNumber').focus({preventScroll:true});$('wordPanel').scrollIntoView({block:'nearest'})}
+};
 
 function put(el,text,classname=''){
  const e=document.createElement(el);e.textContent=text;e.className=classname;return e
@@ -48,9 +70,14 @@ function renderTabs(){
  const bar=$('tabs');
  bar.replaceChildren();
  docs.forEach((d,i)=>{
-  const b=put('button','');
+  const b=put('button','',d.defects?'defect-tab':'');
   b.innerHTML=icon(d.type==='act'?'ClipboardCheck':'FileText');
-  b.append(put('span',tabName(d,i)));b.setAttribute('aria-pressed',String(i===current));b.onclick=()=>activate(i);
+  b.append(put('span',tabName(d,i)));
+  if(d.defects){
+   b.title='Дефекты эксплуатации';
+   b.append(put('small','ДЭ','defect-badge'))
+  }
+  b.setAttribute('aria-pressed',String(i===current));b.onclick=()=>activate(i);
   bar.append(b);
   if(i===current&&docs.length>1)b.scrollIntoView({block:'nearest',inline:'nearest'})
  });
@@ -67,7 +94,7 @@ function activate(i){
 }
 for(const k of ['order','act'])$(k).onclick=()=>{doc.type=k;activate(current)};
 $('defects').onchange=()=>{
- doc.defects=$('defects').checked;render();
+ doc.defects=$('defects').checked;renderTabs();render();
  if(doc.defects)$('orderPaint').focus()
 };
 $('appendDoc').onclick=()=>{
@@ -78,6 +105,7 @@ $('removeDoc').onclick=()=>modal('Удалить документ?','<p>Пози
  docs.splice(current,1);if(docs.length===1)docs[0].reference=false;activate(Math.max(0,current-1))
 });
 function reset(example){
+ wordPanel?.reset();
  docs=[newDoc()];
  if(example){
   const first=docs[0];Object.assign(first,{number:'123',day:'07.10.2026',company:'ООО"АвтоПлюс"',rate:'25',check:'1840,00',uplift:false});
@@ -180,9 +208,10 @@ function update(){
  });
  const incomplete=[!numberOf(doc)?'номер':'',!doc.day?'дату':'',!doc.company.trim()?'организацию':''].filter(Boolean);
  setText('notice',result.errors[0]?.msg||(result.lines.length&&incomplete.length?'Для полной ссылки укажите '+incomplete.join(', ')+'.':''));
- $('note').textContent=overall.note||'Заполните номер, дату и организацию. Здесь появится общее примечание.';
- $('note').disabled=$('copyNote').disabled=!overall.note;
- $('note').title=overall.note?'Скопировать примечание':'';
+ const note=doc.defects?result.note:overall.note;
+ $('note').textContent=note||(doc.defects?'Заполните номер, дату и организацию на этой вкладке.':'Заполните номер, дату и организацию. Здесь появится общее примечание.');
+ $('note').disabled=$('copyNote').disabled=!note;
+ $('note').title=note?'Скопировать примечание':'';
  $('baseLine').hidden=!doc.uplift;$('limitLine').hidden=!result.diff;
  for(const k of ['base','total','loss','diff','net']){
   const unknown=result.errors.length||result.proportion?.pending||result.proportion?.error||(!result.valid&&!['base','total'].includes(k))||(!result.entered&&result.missing);
@@ -195,6 +224,7 @@ function update(){
  $('reconcile').classList.toggle('good',delta===0||!doc.check);
  $('overall').textContent=overall.issues.length||!overall.included?'—':money(overall.net);
  $('overviewMsg').textContent=overall.issues[0]||overall.alerts[0]||(overall.included?'Учтено документов — '+overall.included:'Нет документов с суммами');
+ if(wordPanel&&!$('wordPanel').hidden)wordPanel.update();
  refreshJump()
 }
 function refreshJump(){
@@ -350,22 +380,25 @@ function download(text){
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+text.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));a.download='Перерасчёт.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-$('note').onclick=$('copyNote').onclick=()=>{if(overall.note)return copy(overall.note,$('copyNote'))};
+$('note').onclick=$('copyNote').onclick=()=>{
+ if(!$('note').disabled)return copy($('note').textContent,$('copyNote'))
+};
 $('materialNote').onclick=$('copyMaterialNote').onclick=()=>{
  if(result.proportion?.note)return copy(result.proportion.note,$('copyMaterialNote'))
 };
 $('summary').onclick=()=>{
  modal('Сводка по документам','<div id="review"></div><div class="hint" id="reviewInfo"></div><div class="rowActions"><button type="button" class="primary" id="allCopy">'+icon('Copy')+'Скопировать строки</button><button type="button" id="allSave">'+icon('Download')+'Скачать TXT</button></div>');
  let invalid=false;const lines=[],blocks=[];
+ const withNote=new Set(noteDocuments(docs.filter((d,i)=>!d.reference&&results[i].lines.length)));
  docs.forEach((d,i)=>{
   const r=results[i],el=put('section','','reviewDoc');
-  const header=put('div','','line');header.append(put('strong',tabName(d,i)),put('strong',d.reference?'Вне итога':r.valid&&r.entered&&!r.missing?money(r.net)+' BYN':'—'));
+  const header=put('div','','line');header.append(put('strong',tabName(d,i)+(d.defects?' · ДЭ':'')),put('strong',d.reference?'Вне итога':r.valid&&r.entered&&!r.missing?money(r.net)+' BYN':'—'));
   el.append(header,put('small',[d.day,d.company].filter(Boolean).join(' · ')));
   if(!d.reference){
    if(r.lines.length&&!r.note)el.append(put('p','Неполные реквизиты. Примечание не сформировано.','warn'));
    if(r.errors.length||r.noPoints){invalid=true;el.append(put('p',r.errors[0]?.msg||'Добавьте пункты для всех строк.','warn'))}
    if(r.proportion?.error||r.proportion?.pending){invalid=true;el.append(put('p','Проверьте пропорцию окрасочных материалов.','warn'))}
-   lines.push(...r.lines);if(r.lines.length)blocks.push([r.lines.join('\n'),r.note,r.proportion?.note].filter(Boolean).join('\n\n'));
+   lines.push(...r.lines);if(r.lines.length)blocks.push([r.lines.join('\n'),withNote.has(d)&&r.note,r.proportion?.note].filter(Boolean).join('\n\n'));
    if(r.comparison!==null&&r.comparison!==0)el.append(put('p','Расхождение '+signed(r.comparison)+' BYN','warn'))
   }
   const go=put('button','Открыть документ','link');go.type='button';go.onclick=()=>{$('dialog').close();activate(i);window.scrollTo(0,0)};
@@ -500,7 +533,7 @@ $('law').onclick=$('source').onclick=()=>modal('Правила перерасч�
  '<p class="hint">Итог включает только введённые позиции. Полный размер вреда, право на перерасчёт и доплата здесь не определяются.</p>');
 $('help').onclick=()=>modal('Как пользоваться',
  '<p><b>Дефекты эксплуатации.</b> Включите режим в нужном документе. Сумма окрасочных материалов из документа умножается на сумму по дефектам и делится на сумму по основной калькуляции. Результат заменяет все ручные строки окрасочных материалов до выключения режима. Для копирования расчёта нажмите на примечание по пропорции.</p>'+
- '<p><b>Документы.</b> Выберите заказ-наряд или акт. Для следующего документа нажмите «Добавить документ». У каждой вкладки свои позиции. Общее примечание перечисляет документы в порядке вкладок, когда заполнены номер, дата и организация.</p>'+
+ '<p><b>Документы.</b> Выберите заказ-наряд или акт. Заполните номер, дату и организацию. Для следующего документа нажмите «Добавить документ». На вкладке «ДЭ» (дефекты эксплуатации) в примечании указан только текущий документ. На обычных вкладках примечание общее. Документы с одинаковыми реквизитами и видом указаны в нём один раз.</p>'+
  '<p><b>Текст.</b> Укажите главу и пункты, например 2-6, 8. Суммы необязательны. Нажмите на группу для настройки названия или износа. Значок рядом с каждой строкой копирует только её. В настройках текста можно изменить сокращения для всех документов.</p>'+
  '<p><b>Разделение сумм.</b> Калькулятор определит стоимость окраски по общей сумме работ и ремонту, а окрасочные материалы — по общей стоимости запчастей с этими материалами и цене запчастей.</p>'+
  '<p><b>Сверка.</b> «Итого по документу» — окончательная сумма до вычетов. По умолчанию к каждой позиции добавляется 20% НДС с округлением до копеек. Если суммы уже включают НДС, отключите «Прибавить 20% НДС». Контрольная сумма и предел б/у не увеличиваются. Исключённые позиции участвуют только в сверке документа.</p>'+

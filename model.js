@@ -43,9 +43,22 @@ function tabName(d,i){return (d.type==='act'?'Акт':'Заказ-наряд')+(
 function requisites(d){
  return [numberOf(d)?'№'+numberOf(d):'',d.day?'от '+d.day:'',d.company.trim()].filter(Boolean).join(' ')
 }
+function documentKey(d){
+ return [d.type,numberOf(d),d.day,d.company.trim().replace(/[.;]+$/,'')]
+  .map(s=>s.toLowerCase().replace(/\s/g,'')).join('|')
+}
+function noteDocuments(docs){
+ const unique=new Map();
+ for(const d of docs){
+  if(!numberOf(d)||!d.day||!validDay(d.day)||!d.company.trim())continue;
+  const key=documentKey(d),previous=unique.get(key);
+  // Keep the first tab's place, but prefer the ordinary document's spelling.
+  if(!previous||previous.defects&&!d.defects)unique.set(key,d)
+ }
+ return [...unique.values()]
+}
 function documentsNote(docs){
- const references=docs
-  .filter(d=>numberOf(d)&&d.day&&validDay(d.day)&&d.company.trim())
+ const references=noteDocuments(docs)
   .map(d=>(d.type==='act'?'акту выполненных работ ':'заказу-наряду ')+requisites(d).replace(/[.;]+$/,''));
  if(!references.length)return '';
  return 'Перечень работ, стоимость нормо-часа и нормативная трудоёмкость восстановительного ремонта соответствуют '+references.join('; ')+'.'
@@ -72,7 +85,7 @@ function paintProportion(d){
   money(repair)+' BYN — окрасочные материалы согласно калькуляции восстановительного ремонта (калькуляция прилагается);',
   money(defect)+' BYN — окрасочные материалы согласно калькуляции устранения эксплуатационных дефектов (калькуляция прилагается).'
  ].join('\n');
- return {sum,formula,note}
+ return {sum,formula,note,order,repair,defect,source}
 }
 // Keep manual material rows untouched while the calculated row replaces them.
 function positionRows(d,proportion){
@@ -112,7 +125,7 @@ function compute(d,prefs){
  if(out.proportion?.pending||out.proportion?.error)out.missing++;
  const warn=s=>{if(!out.warnings.includes(s))out.warnings.push(s)};
  const fail=(i,field,msg)=>out.errors.push({i,field,msg});
- const seen=new Set(),baseRate=decimal(d.rate,10000),control=decimal(d.check);
+ const seen=new Set(),baseRate=decimal(d.rate,10000)??0,control=decimal(d.check);
  let canDeduct=true;
  const combined=d.rows.some(r=>r.type==='work'&&filled(r));
  const separate=d.rows.some(r=>['repair','paint'].includes(r.type)&&filled(r));
@@ -139,7 +152,7 @@ function compute(d,prefs){
    out.entered++;out.base+=input;out.total+=amount;
    if(type==='part'){
     const rate=r.rate.trim()?decimal(r.rate,10000):baseRate;
-    if(rate===null||Number.isNaN(rate)){canDeduct=false;warn('Укажите износ запчастей. Если вычет не нужен, введите 0 %.');net=null}
+    if(Number.isNaN(rate)){canDeduct=false;warn('Износ должен быть от 0 до 100 %.');net=null}
     else{const delta=Math.floor((amount*rate+5000)/10000);out.loss+=delta;net-=delta}
    }
    if(type==='used'){
@@ -174,7 +187,7 @@ function summary(docs,results){
   totals.included++;
   if(!r.valid||r.missing||!r.entered&& !r.excluded){totals.issues.push(name+' — проверьте суммы и вычеты.');return}
   if(r.comparison!==null&&r.comparison!==0||Number.isNaN(decimal(d.check)))totals.issues.push(name+' — итог не совпадает с документом.');
-  const key=(d.type+'|'+numberOf(d)+'|'+d.day+'|'+d.company).replace(/\s/g,'').toLowerCase();
+  const key=documentKey(d);
   const signature=r.rows.filter(filled).map(x=>x.type+':'+decimal(x.sum)).sort().join('|')+'|'+d.uplift;
   if(numberOf(d)&&keys.has(key))totals.issues.push(name+' — повторяются реквизиты. Проверьте и исключите повторный документ.');
   else if(signatures.has(signature))totals.alerts.push(name+' — суммы и группы повторяются. Убедитесь, что расходы учтены один раз.');

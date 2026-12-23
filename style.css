@@ -157,6 +157,10 @@ footer{padding-top:16px;gap:3px}input{padding:0 9px}.caption{font-size:.825rem}.
 #tabs button{background:#e8eef8;min-height:38px;max-width:245px;border-color:transparent;color:#4e617b}
 #tabs button span{overflow:hidden;text-overflow:ellipsis}
 #tabs button[aria-pressed=true]{color:#fff;background:#245fe8;box-shadow:0 2px 6px #2765ee25}
+#tabs .defect-tab{background:#fff2df;border-color:#f5d3a5;color:#8a400b}
+#tabs .defect-tab[aria-pressed=true]{background:#aa490c;color:#fff;box-shadow:0 2px 6px #aa490c25}
+.defect-badge{flex:none;padding:2px 5px;background:#aa490c;color:#fff;border-radius:5px;font-size:.75rem;font-weight:700;line-height:1.25}
+[aria-pressed=true] .defect-badge{background:#fff2df;color:#8a400b}
 #tabs button svg{width:17px}
 #demo{margin-left:auto}
 .segments{padding:4px;border-radius:10px;background:#eff3f9;gap:3px}
@@ -319,4 +323,39 @@ button:disabled{cursor:default}
 @media(max-width:480px){
  .material-fields label{grid-template-columns:1fr;gap:5px}
  .material-fields input{text-align:left}
+}
+#experimental{color:#6540b2;background:#f6f2ff;padding-inline:10px}
+#experimental:hover{background:#eee7ff}
+#experimental[aria-pressed=true]{background:#6841b8;color:#fff}
+#wordPanel{border-color:#ddd2f7}
+#wordPanel .title,.word-bottom{flex-wrap:wrap}
+#wordPanel .by{background:#f4efff;color:#6741ac;margin:0}
+.word-fields{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}
+#wordPanel details{margin-top:14px;font-size:.88rem;color:#42526a}
+#wordPanel summary{cursor:pointer;color:var(--blue);font-weight:550}
+#wordScope{margin-top:8px}
+#wordHours label{display:grid;align-items:center;gap:12px;grid-template-columns:1fr 94px;margin-top:8px;overflow-wrap:anywhere}
+#wordHours input{margin:0;min-height:37px}
+.word-bottom{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--faint)}
+#wordInfo{flex:1 1 190px}
+@media(max-width:1090px){
+ .actions{gap:9px}
+ #law span,#help span{display:none}
+}
+@media(max-width:960px){#experimental span{display:inline}}
+@media(max-width:710px){
+ nav.wrap{height:auto;min-height:70px;flex-wrap:wrap;padding:10px 0;gap:6px}
+ .actions{gap:4px}
+ #experimental{font-size:.82rem;padding-inline:6px}
+}
+@media(max-width:595px){
+ nav.wrap{display:grid;grid-template-columns:1fr auto}
+ .actions{display:contents}
+ #new{grid-column:2;grid-row:1}
+ #experimental{grid-row:2;grid-column:1;justify-self:start}
+ #law,#help{grid-row:2;grid-column:2;justify-self:end}
+ #law{margin-right:42px}
+ .actions .divider{display:none}
+ .word-fields{grid-template-columns:1fr}
+ #wordSave{width:100%}
 }

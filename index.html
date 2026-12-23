@@ -4,16 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>АвтоРасчёт · Перерасчёт ремонта ТС</title>
-<link rel="stylesheet" href="style.css?v=d402e1ca1a">
+<link rel="stylesheet" href="style.css?v=e29e92499a">
 <link rel="icon" href="mark.svg">
 <script defer src="icons.js?v=d109e9a3e3"></script>
-<script defer src="model.js?v=a1661a7d17"></script>
-<script defer src="app.js?v=2ebed9be53"></script>
+<script defer src="model.js?v=bff37ddea7"></script>
+<script defer src="app.js?v=04898e0497"></script>
 </head>
 <body>
 <header><nav class="wrap">
 <div class="brand"><img src="mark.svg" alt="" width="39" height="39">Авто<span>Расчёт</span></div>
 <div class="actions">
+<button id="experimental" class="plain" aria-pressed="false" aria-controls="wordPanel" title="Экспериментально — экспорт в Word"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v7L4 19a1.4 1.4 0 0 0 1.2 2h13.6A1.4 1.4 0 0 0 20 19l-6-9V3M7 15h10"/></svg><span>Экспериментально</span></button>
 <button class="plain" id="law" aria-label="Нормативные документы"><i data-icon="BookOpen"></i><span>Правила</span></button>
 <button class="plain" id="help" aria-label="Как пользоваться"><i data-icon="CircleHelp"></i><span>Как пользоваться</span></button>
 <div class="divider"></div>
@@ -47,6 +48,21 @@
 <label class="tax"><input id="uplift" type="checkbox" role="switch" checked><span>Прибавить 20% НДС<small>К суммам позиций</small></span></label>
 </div>
 <div id="multiTools" hidden><label class="config"><input type="checkbox" id="reference">Исключить из общего итога</label><button class="plain" id="removeDoc"><i data-icon="Trash2"></i>Удалить документ</button></div>
+</section>
+<section class="card" id="wordPanel" hidden aria-labelledby="wordTitle">
+<div class="title"><h2 id="wordTitle">Калькуляция Word</h2><span class="by">Экспериментально</span></div>
+<div class="word-fields">
+<label>Номер калькуляции<input id="wordNumber" maxlength="60" placeholder="Например, 1308" autocomplete="off"></label>
+<label>Оценщик ТС<input id="wordAuthor" maxlength="120" placeholder="Фамилия и инициалы" autocomplete="off"></label>
+</div>
+<details id="wordScopeLabel" hidden>
+<summary>Выбрать документы</summary>
+<select id="wordScope" aria-label="Документы для выгрузки в Word"><option value="all">Все в общем итоге</option><option value="current">Текущий документ</option></select>
+</details>
+<details id="wordLabor"><summary>Указать часы работ</summary><div id="wordHours"></div></details>
+<div class="word-bottom"><div id="wordInfo" class="hint" role="status"></div>
+<button class="primary" id="wordSave"><i data-icon="Download"></i>Скачать Word</button></div>
+<div id="wordError" class="error" role="alert" hidden></div>
 </section>
 <section class="card" id="proportion" hidden aria-labelledby="proportionTitle">
 <div class="title"><h2 id="proportionTitle">Окрасочные материалы по пропорции</h2><span class="by">BYN</span></div>
